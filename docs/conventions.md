@@ -94,8 +94,10 @@ says what to do next.
 | `declined`         | the person declined a confirmation the tool asked for                      |
 | `upstream_error`   | the service or program the tool calls failed; the message carries its text |
 | `internal_error`   | a bug in a tool or an entry point, such as a result off its schema         |
+| `uncertain`        | a write may have reached Substack; check before trying it again            |
 
 A project adds a code to `src/core/errors.ts` and to this table together.
+`uncertain` is this package's (see "Writes").
 
 - **Structure the caller needs goes in `details`, not in the message.** When
   fixing the cause takes more than a sentence (the lint violations, the
