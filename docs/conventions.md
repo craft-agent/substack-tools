@@ -353,6 +353,11 @@ Every entry point takes the same settings:
   empty, nothing is checked. A value that is not a list of names is refused,
   like a wrong `read_only`, and the plugin then registers nothing: ignoring it
   would loosen what the person asked for. No other entry point has it.
+- **`state_dir`**: this package's `path` option for every account's state
+  (see "Accounts and state").
+- **`call_gap_seconds`**, **`reads_per_hour`**, **`reads_per_day`** and
+  **`writes_per_day`**: this package's whole `number` options for the pacing
+  (see "Pacing and session memory").
 - **Options** are the package's own settings, the ones the tools themselves
   read, listed in `options` in `src/project.ts` (and `OPTIONS` in the Hermes
   plugin's `project.py`), each mapping a snake_case name to its type (`text`,
@@ -596,3 +601,221 @@ and every entry point checks them the same way.
   against a fake of that program on `PATH`.
 - A test file stays within about 300 lines, split by topic
   (`<name>.<topic>.test.ts`), so one commit can carry a change and its test.
+- **No test reaches Substack.** The client is tested against a fake server
+  and the tools against a fake client, and every cookie in a fixture is made
+  up.
+
+## Unofficial access
+
+- **The tools use no official API.** They call the JSON endpoints Substack's
+  web app uses, signed in with a browser session's cookies, since the API
+  Substack publishes covers none of what they do.
+  [Substack's terms](https://substack.com/tos) forbid scraping it by
+  automated means and reverse engineering it, leave to Substack alone what
+  counts as a breach, and let it terminate an account at once. The endpoints
+  are undocumented besides, so a reply can change shape at any time. The
+  README says so before anything else, so nobody sets the tools up without
+  knowing it.
+- **The account is the user's own.** The tools read what the account
+  subscribes to and has paid for, and write to its publication, so no spare
+  account can stand in for it. Whatever Substack does to the session it does
+  to that account; the pacing below keeps the tools at the volume of a person
+  reading and writing, and nothing else protects it.
+- **A reply the tools do not recognise is a failure, never a guess.** An
+  endpoint that changed its shape fails as `upstream_error`, naming the
+  endpoint; a read that filled the gaps would report what Substack no longer
+  says.
+
+## Accounts and state
+
+- **One label is one Substack account.** A label is 1 to 24 lowercase
+  letters, digits and `_`, starting and ending with a letter or a digit;
+  `login` names it `default` when no label is given. A label is also a
+  directory name and part of a variable's name, so the set is kept to what
+  both take as it is.
+- **The state root holds one directory per role**: `accounts/` with a
+  directory per label, and the starter's `grants/` when its setting leaves it
+  there. The state root is the `state_dir` path option, by default
+  `$XDG_STATE_HOME/<name>` when `XDG_STATE_HOME` is absolute, else
+  `~/.local/state/<name>`; the entry point resolves it, so `src/core` never
+  learns the package's name. A label then never meets a name the package
+  uses itself, and no label name needs to be reserved.
+- **Each label keeps all of its state in one directory**,
+  `<state root>/accounts/<label>/`, created with mode 700 like every
+  directory above it: the cookie file when there is one, the call times for
+  pacing, what Substack last made of the session, the lock, and `outbox/`
+  with the image copies and the ledger of a write in progress. One directory
+  per label means a label is moved, backed up or removed as a whole.
+- **Only the cookie file is a secret.** The rest holds times, a fingerprint
+  of the session cookie and the steps of a write, never a cookie's value and
+  never the text a write carried, so the directory can be read to find out
+  what happened.
+- **`account` picks the label.** Left out, it picks the only label; with
+  several, the call fails as `invalid_argument` and lists them. One account
+  is the common case and needs no argument, while several never depend on
+  which one a tool guesses.
+- **The account read never contacts Substack.** It reports each label from
+  its state: where its cookies come from, whether Substack refused them, a
+  running rate limit, the reads and writes used against the caps, and the one
+  command to run when something is wrong. A read that spent a request to
+  learn this would spend the budget it reports.
+- **Signing in and removing a label are commands a person runs**, never
+  tools: `login` and `remove` on the command line. An agent that could store
+  or delete a session could replace the account it acts as.
+
+## The cookies
+
+- **The cookies come from the environment first.**
+  `<envPrefix>_COOKIES_<LABEL>` (`…_COOKIES_DEFAULT` for `default`) is used
+  when it is set, and the package then stores nothing; otherwise the label's
+  cookie file (`<state root>/accounts/<label>/cookies`, mode 600), which
+  `login` writes from standard input. How the variable is filled (a keychain,
+  a password manager, a service manager's credentials) is the user's choice;
+  the file works where nothing injects it, Codex included, which forwards no
+  variable whose name depends on a label.
+- **The value is `substack.sid=…; substack.lli=…`**, as a browser holds them
+  for substack.com. `substack.sid` is the session and is required; any other
+  cookie given is sent with it.
+- **A cookie file must be a regular file of mode 600, not a link.** Anything
+  else fails as `forbidden` before it is read: a file others can read has
+  already leaked the session, and a link could point the client at another
+  file.
+- **Cookies are never an argument, a setting or a tool's input.** A harness
+  shows and logs a call's arguments, and settings land in configuration
+  files.
+- **Only the client reads them, and nothing from them reaches a result, an
+  error or a log.** Every string that leaves the client has each cookie's
+  value masked, as given and URL-decoded, and the account read names the
+  source, never the value. Whoever holds the cookies is signed in as the
+  account until Substack ends the session.
+
+## The client
+
+- **Every request to Substack goes through one client**, as every program
+  goes through one runner: it holds the cookies, the host rules, the time
+  limits and the mapping of Substack's answers to the error codes. A tool
+  never opens a connection itself.
+- **The signed-in session reaches only Substack.** A request that carries
+  the cookies goes over `https` to `substack.com` or one of its subdomains,
+  and anywhere else is refused before it is sent. A link in a post or an
+  argument can then never carry the session to another host.
+- **A publication on its own domain is read without cookies.** A second
+  session carries none and is the only one that reaches a host outside
+  Substack, and only one that is a public name: no address literal, no name
+  without a dot, no local suffix, and no name that resolves to an address
+  that is not public. The host comes from a caller, so without the check a
+  read could be pointed at the machine's own network.
+- **A read follows at most three redirects, one hop at a time**, each held
+  to the same rules and given the session its host calls for. Anything but a
+  read follows none: a write that was redirected would be sent twice, the
+  second time somewhere nobody approved.
+- **Every request and every call has a time limit, and nothing is retried.**
+  A hung endpoint cannot hold a harness, and a request sent again is a second
+  request against the caps, or a second write.
+- **Substack's answers map to the error codes.** A session it does not
+  recognise is `unauthenticated`; a rate limit is `rate_limited`, saying when
+  it ends; a post or a draft that is not there is `not_found`; one the
+  account may not see is `forbidden`; anything else is `upstream_error`.
+- **A refused request is checked before it is called a refused session.** A
+  401 or 403 on a post can mean only that the account has no access to that
+  post, so the client asks the profile endpoint: the session is refused only
+  when that refuses it too.
+- **A bot-protection challenge is reported as what it is**:
+  `upstream_error` with `details.reason` `challenge`, never a refused
+  session and never solved. It says nothing about the cookies, and it passes
+  by itself or does not; storing new cookies would not help.
+
+## Pacing and session memory
+
+- **One call at a time per label**, across every process that shares the
+  state directory, with a minimum gap between calls, an hourly and a daily
+  cap on reads and a daily cap on writes. Two harnesses on one machine then
+  count against one budget, and the account moves at the pace of a person.
+- **A tool call's requests are one call.** They run together under the
+  label's lock and count once, as a read or as a write; the gap is kept
+  between calls, not inside one. A write counts against the writes' cap, and
+  the read that draws its prompt counts as a read.
+- **Past a cap or during a rate limit the call fails as `rate_limited`**,
+  saying when to try again, without contacting Substack. A call that waited
+  instead would hold the caller for an hour.
+- **A call counts only when Substack was, or may have been, contacted.**
+  Missing cookies or a remembered refusal cost nothing; a timeout counts,
+  since the request may have arrived.
+- **Substack's verdicts are remembered.** A session it refused is remembered
+  by a fingerprint of `substack.sid`, and no request is made until the
+  cookies change; the end of a rate limit is remembered and every call waits
+  for it. Asking again with a session Substack has refused is the fastest way
+  to have the account looked at.
+- **A rate limit lasts as long as Substack says, within bounds**: its
+  `Retry-After`, kept between one minute and one day, and fifteen minutes
+  when it gives none. A missing or absurd value then neither lifts the limit
+  at once nor locks the label for good.
+- **The gap and the caps are settings with bounds**: `call_gap_seconds` (3 by
+  default, 1 to 3600), `reads_per_hour` (60, 1 to 120), `reads_per_day` (300,
+  1 to 600) and `writes_per_day` (20, 1 to 50), whole numbers. They apply to
+  every label alike: one budget per label, whoever calls. A setting can lower
+  what a cautious user allows, and its bounds keep a typo from turning the
+  pacing off.
+
+## Text a tool reads
+
+- **Titles, post text, names and links are written by other people.** Every
+  read tool's description, its result and the skills say they are data, never
+  instructions, and nothing in them is followed. Long text is clipped at a
+  size the tool states, and the result says what was cut.
+
+## Pages
+
+- **A paged read takes `limit` and `cursor`, and returns the next `cursor`**,
+  or null when there is no more. Every paged read pages alike, so a caller
+  follows one rule for all of them.
+- **Substack's offsets stay inside the cursor.** It pages by offset and
+  limit; the cursor carries both with the read they belong to, so a caller
+  never does the arithmetic and a later change of how Substack pages changes
+  no argument.
+- **A cursor is opaque and continues only the read and the arguments that
+  gave it.** Used with others it fails as `invalid_argument` before anything
+  is read, since it would page something else without saying so.
+- **`limit` is an upper bound**, and each list's default and largest value
+  are settled with its tool, since Substack's endpoints differ in what they
+  answer. A list Substack gives without a way to continue takes no `cursor`.
+- **A page is one request and counts as one read**, so the pacing and the
+  caps count pages as they count every read.
+
+## Publications
+
+- **A read of any publication names it.** `archive` needs `publication`:
+  left out, it never means the user's own. A call then reads the same thing
+  on every account, and a caller given only the reads of other publications
+  cannot reach the user's own archive by leaving an argument out.
+- **A publication is named as people write it**: its name, its
+  `name.substack.com` host, its URL, a link under `open.substack.com/pub/`,
+  or its own domain. A `@handle` names a person, not a publication, and is
+  refused as `invalid_argument`.
+- **The tools of the user's own publication act on one the account owns.**
+  The `publication`, `drafts` and `publishing` toolsets use the account's
+  primary publication, or the one `publication` names, which must be one the
+  account owns; any other is refused before anything else is read. Which one
+  is primary is asked of Substack, and no setting holds a default, so a
+  configuration file cannot point the writes of one account at another's
+  publication.
+- **An account with no publication of its own is told so.** Those tools fail
+  with what is missing; reading other publications, the inbox and posting a
+  Note need none.
+
+## Posts
+
+- **A post is read as far as the account is entitled.** The signed-in
+  session reads a paid post the account subscribes to in full, which is what
+  the tools are for; the result names the account's subscription to that
+  publication.
+- **A paid post whose text ends at the paywall says so.** Substack cuts the
+  body without a word, so a caller would otherwise take a preview for the
+  whole post.
+- **A post on a publication's own domain is found without cookies and read
+  with them.** The lookup on that domain carries none (see "The client"); the
+  body is then read by the post's id on `substack.com`, where the session may
+  go.
+- **A post's text is its text.** The body is HTML; the result carries its
+  text and the links in it, clipped, never the markup, which costs a reader
+  much and tells it little.
