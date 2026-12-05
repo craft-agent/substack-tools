@@ -358,6 +358,8 @@ Every entry point takes the same settings:
 - **`call_gap_seconds`**, **`reads_per_hour`**, **`reads_per_day`** and
   **`writes_per_day`**: this package's whole `number` options for the pacing
   (see "Pacing and session memory").
+- **`upload_dirs`**: this package's `paths` option (at most 20 directories)
+  for the images a draft may carry (see "Images").
 - **Options** are the package's own settings, the ones the tools themselves
   read, listed in `options` in `src/project.ts` (and `OPTIONS` in the Hermes
   plugin's `project.py`), each mapping a snake_case name to its type (`text`,
@@ -819,3 +821,170 @@ and every entry point checks them the same way.
 - **A post's text is its text.** The body is HTML; the result carries its
   text and the links in it, clipped, never the markup, which costs a reader
   much and tells it little.
+
+## Drafts and Markdown
+
+- **A draft's body is read and written as Markdown.** Substack keeps it as a
+  document of nested blocks; an agent writes Markdown well and that document
+  badly, so the tools convert in both directions and no argument or result
+  carries the document itself.
+- **What Markdown cannot say is kept, not dropped.** A block with no Markdown
+  form is written into the Markdown as a marker, an HTML comment that carries
+  the block, and an image keeps in a marker what its Markdown leaves out.
+  Markdown read from a draft and written back unchanged leaves the draft's
+  document as it was.
+- **A new body replaces the whole old one**, so a caller starts from the
+  draft as it reads now and keeps its markers.
+- **An update that would lose a marked block is refused** unless
+  `replace_unsupported` says to drop it. The block was put there in
+  Substack's editor by a person, and a missing marker is more often an edit
+  that cut it by accident than a decision to remove it.
+- **The conversion is the package's own code and reaches nothing.** Both
+  directions are functions of their input: no request, no file, no clock. A
+  draft can then be converted in a test, and a prompt drawn twice from the
+  same draft shows the same thing.
+
+## Bundled libraries
+
+- **A library is bundled into `dist/`, never a runtime dependency.** A
+  release is a commit that carries `dist/` and no `node_modules`, and some
+  harnesses install exactly that, so a dependency that had to be installed
+  beside it would be missing there.
+- **Only a pure JavaScript library, pinned to an exact version, under a
+  license that lets it be redistributed here.** It is a development
+  dependency that the build inlines; nothing with a native part and nothing
+  that reads the network or the file system by itself.
+- **Its notice ships with the package.** The licenses of bundled code are
+  listed in one file at the package's root, which `package.json` `files`
+  names, and the unit that adds a library adds its notice.
+- **Markdown is parsed with `markdown-it`** and the plugins the syntax above
+  needs. A parser written here would read the same Markdown a little
+  differently from every other tool a caller has used, and the difference
+  would show up in someone's published post.
+
+## Writes
+
+Every write is to the user's own account and can become public or reach
+subscribers' inboxes, so each is one tool with the class its worst outcome
+needs:
+
+| Tool                        | Class          | Why                                         |
+| --------------------------- | -------------- | ------------------------------------------- |
+| `substack_draft_create`     | add            | a new private draft                         |
+| `substack_draft_update`     | overwrite      | replaces a draft's title or body            |
+| `substack_draft_unschedule` | overwrite      | removes a release, leaving the draft        |
+| `substack_draft_schedule`   | administrative | publishes later, and may email              |
+| `substack_draft_publish`    | administrative | public at once, may email, cannot be undone |
+| `substack_note_create`      | administrative | public at once                              |
+
+- **A write's arguments are the whole change.** A draft is named by its id,
+  a body is given whole, and nothing is read from an earlier call. What the
+  prompt shows is then everything that will happen.
+- **The prompt says what is at stake before what is written.** Its facts
+  come in this order: the publication; what becomes public and when; who is
+  emailed, as a number of subscribers or as nobody; the title and the
+  audience; the body's length and each image. The body is the prompt's text.
+  A person decides on "public at once, emailed to 4200" before they read a
+  word of the post.
+- **Whether subscribers are emailed is never assumed.** `send_email` must be
+  given to publish or schedule; left out, the call fails as
+  `invalid_argument`. An email cannot be recalled, and a default either way
+  would decide it for the person.
+- **A release time carries its offset.** `at` is a time with a UTC offset,
+  at least five minutes and at most a year ahead; a time without one would
+  mean a different moment on every machine.
+- **The pin covers what the write acts on**: the account, the publication,
+  the draft as it stood (its title, subtitle, body, audience, email setting,
+  whether it is published and when it is scheduled) and the hash of each
+  image. A draft edited in the browser between the answer and the run fails
+  the call as `stale`, with nothing written.
+- **What cannot work is refused before anything is sent**: a draft already
+  published, a release of a draft without a title or text, publishing a
+  draft that is scheduled, cancelling where nothing is scheduled. Each fails
+  as `invalid_argument` saying what to do instead, and none is counted as a
+  write.
+- **An answer is saved only where repeating it risks nothing public.**
+  Creating a draft, and changing the title, subtitle or audience of a draft
+  that is not scheduled, name the publication as their target, as
+  `<label>/<subdomain>.substack.com`, so an "always" covers later ones on
+  that publication. Cancelling a release names it too, under its own tool,
+  so approving drafts never cancels a release. A new body, any change to a
+  scheduled draft, a release and a Note give `*` as their target, which no
+  harness stores: each is asked every time, and its prompt names the
+  publication among its facts. A stored answer names where a write goes and
+  nothing of what it carries, so it must never cover a write whose text is
+  the risk.
+- **A write's outcome is never guessed.** A result says what Substack
+  returned. A failure known to happen before anything changed (Substack
+  refusing the request, a connection never made) throws its code. Every
+  other failure (a server error, a time-out after the request left, an
+  answer that cannot be read) throws `uncertain`, with what one look
+  afterwards showed as a hint, never a conclusion. A write that guessed wrong
+  and went again publishes twice, or emails twice.
+- **A write is never retried, by the tool or by its caller.** The message of
+  `uncertain` names the read that shows what happened and says not to repeat
+  the write before a person has looked.
+- **Each step that changes the account is written down before it is sent.**
+  A write can take several (an image, then the draft); the label's `outbox/`
+  holds a ledger of the steps, so a call that died without an answer is
+  judged by how far it got. An image that may have been uploaded alone is
+  not a write that happened: no draft points at it.
+- **A Note cannot be read back.** The tools read no Notes, so an uncertain
+  Note says to look on Substack, and nothing more.
+
+## Images
+
+- **A draft's local images are named in its Markdown**, as image tags with a
+  path that is absolute or starts with `~`. An image at a URL is left as it
+  is. A Note takes no image.
+- **Images are read only from `upload_dirs`**, a `paths` option of at most
+  20 directories, by default the call's working directory, where an image an
+  agent made usually is. Each directory and each file is judged by real
+  path, never inside the state directory or the tools' own install
+  directory, so a link placed in an allowed directory cannot carry a file
+  from elsewhere to Substack.
+- **Only images, and only so many**: JPEG, PNG, GIF and WebP, told by the
+  file's bytes as well as its name, at most 15 MiB each and 20 for one
+  write.
+- **What would leak is never uploaded, wherever it is**: a file whose name
+  or folder marks it as a credential, a key or a local database (`.env`,
+  `.ssh`, `.aws`, `.git`, a key file, …). One refused file refuses the
+  whole write, before anything is requested.
+- **What is checked is what is uploaded.** Each file is opened without
+  following a link, checked again by its real path, and copied once into the
+  label's `outbox/`; every check reads the copy and the copy is uploaded, so
+  a file changed or swapped after the check is never the one that leaves.
+  The prompt names each file and pins its hash, and only a file the prompt
+  named is uploaded.
+
+## What the tools never read or write
+
+- **Notes, comments and chats are not read**, the account's own included.
+  A Note can be posted, since publishing is what the account is for; reading
+  the feed is browsing, and nothing a caller asks of a publication needs it.
+- **A draft is never deleted and a published post never edited.** Both lose
+  work or change what readers already have, and a person does them in
+  Substack's editor, where they can see what goes.
+- **A publication's settings, its subscribers and its payments are not
+  touched**, and no subscriber's address is read: the numbers a publication
+  shows its owner are in scope, the people behind them are not.
+
+## Toolsets
+
+- **One per domain, with reads and writes apart**: `account`
+  (`substack_account_read`), `posts` (`substack_post_read`), `inbox`
+  (`substack_inbox_read`), `publication` (`substack_publication_read`),
+  `drafts` (`substack_draft_read`), `publishing` (the five
+  `substack_draft_` writes) and `notes` (`substack_note_create`), beside the
+  starter's `grants`. Each read tool's methods are settled with the tool.
+- **The cut is what a caller can be given.** No setting picks a read tool's
+  methods, so each thing a caller might be kept from is a toolset of its
+  own: other people's publications only (`posts`), the inbox, the user's own
+  numbers, the user's drafts, every write to a draft, a public Note.
+- **A skill never describes a write its reader cannot make.** Each toolset
+  has one skill, and the reads of drafts and the writes to them are two
+  toolsets, so a caller under `read_only` gets the skill that reads drafts
+  and not the one that publishes them.
+- **All seven are on by default.** The package is the user's own account,
+  and every write asks; a caller that must only read sets `read_only`, which
+  registers no write tool and no write skill.
