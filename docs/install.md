@@ -19,7 +19,7 @@ commands below, `<version>` is a release's version (`1.2.3`) and `<sha>` is the
 commit its tag names:
 
 ```sh
-gh api repos/craftsamo/agent-tool-starter/commits/v<version> --jq .sha
+gh api repos/craft-agent/substack-tools/commits/v<version> --jq .sha
 ```
 
 ## OpenCode
@@ -28,8 +28,8 @@ OpenCode V2 takes the package and its options in `opencode.json`:
 
 ```json
 {
-  "plugins": [{ "package": "@craftsamo/agent-tool-starter@<version>", "options": { "read_only": false } }],
-  "permissions": [{ "action": "example_*", "resource": "*", "effect": "ask" }]
+  "plugins": [{ "package": "@craftsamo/substack-tools@<version>", "options": { "read_only": false } }],
+  "permissions": [{ "action": "substack_*", "resource": "*", "effect": "ask" }]
 }
 ```
 
@@ -37,42 +37,42 @@ OpenCode V1 takes the package as a string, or as a pair with its options:
 
 ```json
 {
-  "plugin": [["@craftsamo/agent-tool-starter@<version>", { "read_only": false }]],
-  "permission": { "example_*": "ask" }
+  "plugin": [["@craftsamo/substack-tools@<version>", { "read_only": false }]],
+  "permission": { "substack_*": "ask" }
 }
 ```
 
 OpenCode allows any action no rule names, so the plugin's request is granted
-silently unless a rule says `ask`. Read tools never ask, so the `example_*` glob
+silently unless a rule says `ask`. Read tools never ask, so the `substack_*` glob
 is safe.
 
 V1 registers no skills. Unpack the package and copy its `skills/*` folders into
 `~/.config/opencode/skills/`:
 
 ```sh
-npm pack @craftsamo/agent-tool-starter@<version>
-tar -xzf craftsamo-agent-tool-starter-<version>.tgz
+npm pack @craftsamo/substack-tools@<version>
+tar -xzf craftsamo-substack-tools-<version>.tgz
 mkdir -p ~/.config/opencode/skills
 cp -r package/skills/* ~/.config/opencode/skills/
-rm -rf package craftsamo-agent-tool-starter-<version>.tgz
+rm -rf package craftsamo-substack-tools-<version>.tgz
 ```
 
 ## Claude Code
 
 ```sh
-claude plugin marketplace add craftsamo/agent-tool-starter#v<version>
-claude plugin install agent-tool-starter@agent-tool-starter
+claude plugin marketplace add craft-agent/substack-tools#v<version>
+claude plugin install substack-tools@substack-tools
 ```
 
 ## Codex
 
 ```sh
-codex plugin marketplace add craftsamo/agent-tool-starter --ref v<version>
-codex plugin add agent-tool-starter@agent-tool-starter
+codex plugin marketplace add craft-agent/substack-tools --ref v<version>
+codex plugin add substack-tools@substack-tools
 ```
 
 Codex turns `-` into `_` in server names, so it shows the tools as
-`mcp__agent_tool_starter__example_*`. It starts the MCP server in the plugin's
+`mcp__substack_tools__substack_*`. It starts the MCP server in the plugin's
 install directory and passes no roots, so the server takes each call's directory
 from what Codex sends with the call: its sandbox state, which the server asks
 for, else the one workspace it names.
@@ -86,7 +86,7 @@ every tool not marked read-only. A user's
 ## Grok Build
 
 ```sh
-grok plugin install craftsamo/agent-tool-starter@v<version> --trust
+grok plugin install craft-agent/substack-tools@v<version> --trust
 ```
 
 Grok starts the MCP server in the session's working directory.
@@ -95,10 +95,10 @@ Grok starts the MCP server in the session's working directory.
 
 Install from the tree of the release tag, never from the default branch, which
 has no built `dist/`; Antigravity clones the tag into
-`~/.gemini/config/plugins/agent-tool-starter`.
+`~/.gemini/config/plugins/substack-tools`.
 
 ```sh
-agy plugin install https://github.com/craftsamo/agent-tool-starter/tree/v<version>
+agy plugin install https://github.com/craft-agent/substack-tools/tree/v<version>
 ```
 
 ## Hermes Agent
@@ -106,8 +106,8 @@ agy plugin install https://github.com/craftsamo/agent-tool-starter/tree/v<versio
 Hermes installs a commit, not a tag, and the plugin installs disabled:
 
 ```sh
-hermes plugins install craftsamo/agent-tool-starter --ref <sha>
-hermes plugins enable agent-tool-starter
+hermes plugins install craft-agent/substack-tools --ref <sha>
+hermes plugins enable substack-tools
 ```
 
 If a Hermes gateway is already running, restart it (`hermes gateway restart`) to
@@ -128,7 +128,7 @@ naming the plugin that is missing. Reads still run.
 ```yaml
 plugins:
   entries:
-    agent-tool-starter:
+    substack-tools:
       settings:
         require_plugins: [write-guard]
 ```
@@ -140,9 +140,9 @@ Add the server to the host's MCP configuration. Flags go in `args`:
 ```json
 {
   "mcpServers": {
-    "agent-tool-starter": {
+    "substack-tools": {
       "command": "npx",
-      "args": ["-y", "@craftsamo/agent-tool-starter@<version>", "--read-only"]
+      "args": ["-y", "@craftsamo/substack-tools@<version>", "--read-only"]
     }
   }
 }
