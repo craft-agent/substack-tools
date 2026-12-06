@@ -2,6 +2,16 @@
 
 Unofficial Substack tools for coding agents: posts, inbox, stats, drafts, publishing and Notes.
 
+> [!WARNING]
+> These tools use no official API. They call the endpoints Substack's web app
+> uses, signed in as your own account with a browser session's cookies.
+> [Substack's terms](https://substack.com/tos) forbid scraping it by automated
+> means and reverse engineering it, and let Substack terminate an account at
+> once; the endpoints are undocumented and can change. The tools keep to the
+> pace of a person and ask before every write, but the risk to the account is
+> yours. The cookies are the account: whoever holds them is signed in as it
+> until Substack ends the session.
+
 It runs in OpenCode, Claude Code, Codex, Grok Build, Antigravity, Hermes Agent
 and any other MCP host, and needs [Node.js](https://nodejs.org/) 24 or later.
 
@@ -52,6 +62,23 @@ Each toolset comes with a skill that tells an agent how to use its tools.
 
 - **Grants** (`grants`, off by default): delegates bounded writes for jobs
   where no person can answer.
+
+The Substack toolsets are being built and none is released yet. Reads and
+writes are separate toolsets, so a caller can be given exactly what it should
+reach, and `read_only` leaves no write tool and no write skill:
+
+| Toolset       | What it will do                                                      | Writes |
+| ------------- | -------------------------------------------------------------------- | ------ |
+| `account`     | the accounts set up, their session's state and the calls used        | no     |
+| `posts`       | any publication's archive and search, and a post in full             | no     |
+| `inbox`       | the posts of the publications the account subscribes to              | no     |
+| `publication` | the account's own published posts and its numbers                    | no     |
+| `drafts`      | the account's drafts, as Markdown, and Substack's pre-publish checks | no     |
+| `publishing`  | create and update a draft, publish it, schedule it, cancel a release | yes    |
+| `notes`       | post a Note                                                          | yes    |
+
+Notes, comments and chats are not read; a draft is never deleted and a
+published post never edited.
 
 [`docs/tools.md`](docs/tools.md) lists every tool with what it does and its
 write class.

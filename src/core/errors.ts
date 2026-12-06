@@ -9,6 +9,7 @@ export type ErrorCode =
   | "declined"
   | "upstream_error"
   | "internal_error"
+  | "uncertain"
 
 /** A value that JSON can carry. */
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
