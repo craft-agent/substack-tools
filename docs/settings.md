@@ -3,20 +3,20 @@
 Every entry point takes the same settings. A flag wins over its environment
 variable, and an option or setting wins over the variable too.
 
-| Setting           | Flag              | Variable                           | Meaning                                                                                                                                   |
-| ----------------- | ----------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `toolsets`        | `--toolsets`      | `AGENT_TOOL_STARTER_TOOLSETS`      | the toolsets that are on, or `all`; default those `src/project.ts` names                                                                  |
-| `read_only`       | `--read-only`     | `AGENT_TOOL_STARTER_READ_ONLY`     | registers no tool that writes; wins over every other setting                                                                              |
-| `unattended`      | `--unattended`    | `AGENT_TOOL_STARTER_UNATTENDED`    | no person can answer: a write runs only under a grant that covers it; off by default                                                      |
-| `grants_dir`      | `--grants-dir`    | `AGENT_TOOL_STARTER_GRANTS_DIR`    | where grants and their use are kept; default `$XDG_STATE_HOME/agent-tool-starter/grants`, else `~/.local/state/agent-tool-starter/grants` |
-| `tools`           | `--tools`         | `AGENT_TOOL_STARTER_TOOLS`         | single tools to add by ID, whatever their toolset                                                                                         |
-| `exclude_tools`   | `--exclude-tools` | `AGENT_TOOL_STARTER_EXCLUDE_TOOLS` | single tools to remove by ID; wins over `tools` and `toolsets`                                                                            |
-| `confirm`         | `--confirm`       | `AGENT_TOOL_STARTER_CONFIRM`       | MCP server only: `harness` (default) or `elicitation`, as the conventions say                                                             |
-| `language`        | `--language`      | `AGENT_TOOL_STARTER_LANGUAGE`      | native plugins only: the approval prompt's language, such as `ja`                                                                         |
-| `emoji`           | —                 | —                                  | Hermes only: the emoji shown beside each toolset, by toolset name (`""` for none)                                                         |
-| `require_plugins` | —                 | —                                  | Hermes only: the plugins that must be loaded; while one is not, every write is refused before it is approved                              |
+| Setting           | Flag              | Variable                       | Meaning                                                                                                                           |
+| ----------------- | ----------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `toolsets`        | `--toolsets`      | `SUBSTACK_TOOLS_TOOLSETS`      | the toolsets that are on, or `all`; default those `src/project.ts` names                                                          |
+| `read_only`       | `--read-only`     | `SUBSTACK_TOOLS_READ_ONLY`     | registers no tool that writes; wins over every other setting                                                                      |
+| `unattended`      | `--unattended`    | `SUBSTACK_TOOLS_UNATTENDED`    | no person can answer: a write runs only under a grant that covers it; off by default                                              |
+| `grants_dir`      | `--grants-dir`    | `SUBSTACK_TOOLS_GRANTS_DIR`    | where grants and their use are kept; default `$XDG_STATE_HOME/substack-tools/grants`, else `~/.local/state/substack-tools/grants` |
+| `tools`           | `--tools`         | `SUBSTACK_TOOLS_TOOLS`         | single tools to add by ID, whatever their toolset                                                                                 |
+| `exclude_tools`   | `--exclude-tools` | `SUBSTACK_TOOLS_EXCLUDE_TOOLS` | single tools to remove by ID; wins over `tools` and `toolsets`                                                                    |
+| `confirm`         | `--confirm`       | `SUBSTACK_TOOLS_CONFIRM`       | MCP server only: `harness` (default) or `elicitation`, as the conventions say                                                     |
+| `language`        | `--language`      | `SUBSTACK_TOOLS_LANGUAGE`      | native plugins only: the approval prompt's language, such as `ja`                                                                 |
+| `emoji`           | —                 | —                              | Hermes only: the emoji shown beside each toolset, by toolset name (`""` for none)                                                 |
+| `require_plugins` | —                 | —                              | Hermes only: the plugins that must be loaded; while one is not, every write is refused before it is approved                      |
 
-`AGENT_TOOL_STARTER_GRANT_KEY` is a variable only, never a flag or a plugin
+`SUBSTACK_TOOLS_GRANT_KEY` is a variable only, never a flag or a plugin
 option. Use at least 32 characters, for example from `openssl rand -hex 32`,
 stored where the host keeps secrets. Without it no write runs while
 unattended and no grant can be created. Codex forwards it alongside the
@@ -41,13 +41,13 @@ bounds. Where each harness reads them:
   service, which keeps the environment it started with: a variable set where
   `opencode run` starts has no effect until the service is restarted in that
   environment (`opencode service restart`). V1 runs plugins in its own process.
-- **Hermes** takes `plugins.entries.agent-tool-starter.settings` in
+- **Hermes** takes `plugins.entries.substack-tools.settings` in
   `config.yaml`:
 
   ```yaml
   plugins:
     entries:
-      agent-tool-starter:
+      substack-tools:
         settings:
           read_only: false
           exclude_tools: []
@@ -74,10 +74,10 @@ bounds. Where each harness reads them:
   fixed values.
 
   ```toml
-  [mcp_servers.agent-tool-starter]
+  [mcp_servers.substack-tools]
   command = "npx"
-  args = ["-y", "@craftsamo/agent-tool-starter@<version>", "--read-only"]
-  env_vars = ["AGENT_TOOL_STARTER_TOOLSETS"]
+  args = ["-y", "@craftsamo/substack-tools@<version>", "--read-only"]
+  env_vars = ["SUBSTACK_TOOLS_TOOLSETS"]
   ```
 
 ## Skills and toolsets
