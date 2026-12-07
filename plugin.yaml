@@ -24,6 +24,18 @@ config_schema:
   state_dir:
     type: str
     description: The directory the package keeps its state in; default under the user's state directory.
+  call_gap_seconds:
+    type: int
+    description: The least time between two calls to Substack by one account, in seconds; default 3, 1 to 3600.
+  reads_per_hour:
+    type: int
+    description: The most reads from Substack by one account in an hour; default 60, 1 to 120.
+  reads_per_day:
+    type: int
+    description: The most reads from Substack by one account in 24 hours; default 300, 1 to 600.
+  writes_per_day:
+    type: int
+    description: The most writes to Substack by one account in 24 hours; default 20, 1 to 50.
   tools:
     type: list
     description: Single tools to add by id, whatever their toolset.
