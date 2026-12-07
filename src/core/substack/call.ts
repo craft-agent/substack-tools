@@ -7,6 +7,12 @@ import { pickLabel, type LabelPaths } from "./labels"
 import { pacedCall, type PacedCallOptions } from "./paced-call"
 import { paceSettings, type CallKind } from "./pacing"
 
+/** `callSubstack` bound to a call's context: what a tool's reads take, so a test can give them a fake. */
+export type SubstackCall = <T>(
+  options: { account?: string; kind: CallKind },
+  run: (client: SubstackClient) => Promise<T>,
+) => Promise<{ account: string; result: T }>
+
 /** What the caller of a tool call may replace: the waiting, the lock's patience and the connections, in tests. */
 export type CallOverrides = Pick<PacedCallOptions<unknown>, "sleep" | "lockWaitMs" | "connect" | "lookup">
 
@@ -92,4 +98,9 @@ export async function callSubstack<T>(
   } catch (error) {
     throw withRecovery(error, command, paths.label)
   }
+}
+
+/** The `SubstackCall` of a tool call's context, with `overrides` for what a test replaces. */
+export function substackCall(ctx: ToolContext, overrides: CallOverrides = {}): SubstackCall {
+  return (options, run) => callSubstack(ctx, options, run, overrides)
 }
