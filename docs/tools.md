@@ -14,6 +14,15 @@ contacts Substack and returns nothing of the cookies.
 | ----------------------- | ---------------------------------------------------------------------------------- | ----- |
 | `substack_account_read` | report each account's cookies, remembered refusal, rate limit, usage and next step | read  |
 
+## Posts (`posts`)
+
+On by default. Reads the posts of any publication as the signed-in account,
+paged: each page is one read counted against the account's pacing.
+
+| Tool                 | What it does                                                         | Class |
+| -------------------- | -------------------------------------------------------------------- | ----- |
+| `substack_post_read` | list a publication's posts, newest first, or search them (`archive`) | read  |
+
 ## Grants (`grants`)
 
 Off by default. Delegates bounded writes for jobs where no person can answer;
