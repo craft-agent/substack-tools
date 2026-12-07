@@ -19,9 +19,9 @@ contacts Substack and returns nothing of the cookies.
 On by default. Reads the posts of any publication as the signed-in account,
 paged: each page is one read counted against the account's pacing.
 
-| Tool                 | What it does                                                         | Class |
-| -------------------- | -------------------------------------------------------------------- | ----- |
-| `substack_post_read` | list a publication's posts, newest first, or search them (`archive`) | read  |
+| Tool                 | What it does                                                                                                                                    | Class |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `substack_post_read` | list a publication's posts, newest first, or search them (`archive`); read one post's text and links as far as the account may read it (`view`) | read  |
 
 ## Grants (`grants`)
 

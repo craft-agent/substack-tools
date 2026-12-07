@@ -53,6 +53,11 @@ export type ShapeOptions = {
   preview?: boolean
 }
 
+/** Whether `value` is an integer above zero, such as the id of a post. */
+export function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0
+}
+
 function text(value: unknown): string | null {
   if (typeof value !== "string") return null
   return oneLine(value) || null

@@ -29,7 +29,7 @@ describe("substack_post_read", () => {
     const fixture = await pacedFixture()
     const ctx = contextFor(fixture)
     for (const args of [
-      { method: "view", publication: "ann" },
+      { method: "list", publication: "ann" },
       { method: "archive", publication: "ann", surprise: 1 },
     ]) {
       const error = await invoke(substackPostRead, args, ctx).catch((caught: unknown) => caught)

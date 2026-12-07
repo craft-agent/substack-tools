@@ -6,8 +6,8 @@ import { decodeCursor, encodeCursor, type CursorScope } from "../substack/cursor
 import type { SubstackCall } from "../substack/call"
 import { publicationHost } from "../substack/publications"
 import { refuseForeignArguments, requireArgument } from "./arguments"
-import { DEFAULT_ARCHIVE_LIMIT, type PostReadInput, type PostReadOutput } from "./schemas"
-import { shapePost, type Post } from "./shape"
+import { DEFAULT_ARCHIVE_LIMIT, type ArchiveOutput, type PostReadInput } from "./schemas"
+import { isPositiveInteger, shapePost, type Post } from "./shape"
 
 /** The most characters a `query` may hold once its whitespace is folded. */
 const MAX_QUERY_LENGTH = 200
@@ -46,7 +46,7 @@ function readReply(reply: unknown, host: string): { posts: Post[]; next: string 
   const { posts: items, nextCursor } = reply
   const posts = (items as unknown[]).map((item) => {
     if (!isRecord(item)) throw unexpectedReply(host)
-    if (typeof item.id !== "number" || !Number.isInteger(item.id) || item.id <= 0) throw unexpectedReply(host)
+    if (!isPositiveInteger(item.id)) throw unexpectedReply(host)
     return shapePost(item)
   })
   return { posts, next: typeof nextCursor === "string" && nextCursor !== "" ? nextCursor : null }
@@ -56,7 +56,7 @@ function readReply(reply: unknown, host: string): { posts: Post[]; next: string 
  * One page of a publication's archive, newest first or a search of it. A bad
  * argument or cursor fails before any request; the page is one read.
  */
-export async function readArchive(args: PostReadInput, call: SubstackCall): Promise<PostReadOutput> {
+export async function readArchive(args: PostReadInput, call: SubstackCall): Promise<ArchiveOutput> {
   refuseForeignArguments(args)
   const host = publicationHost(requireArgument(args, "publication"))
   const query = queryOf(args)
