@@ -786,9 +786,11 @@ and every entry point checks them the same way.
 - **A paged read takes `limit` and `cursor`, and returns the next `cursor`**,
   or null when there is no more. Every paged read pages alike, so a caller
   follows one rule for all of them.
-- **Substack's offsets stay inside the cursor.** It pages by offset and
-  limit; the cursor carries both with the read they belong to, so a caller
-  never does the arithmetic and a later change of how Substack pages changes
+- **How Substack pages stays inside the cursor.** An endpoint gives a cursor
+  of its own or pages by offset, and one has changed to the other: the
+  archive paged by offset until it refused one and answered a cursor. The
+  tool's cursor carries whichever it is with the read it belongs to, so a
+  caller never does the arithmetic and a change of how Substack pages changes
   no argument.
 - **A cursor is opaque and continues only the read and the arguments that
   gave it.** Used with others it fails as `invalid_argument` before anything
