@@ -4,12 +4,6 @@ The rules every tool in this package follows, so tools read alike across
 domains and harnesses. Each rule carries the reason it was chosen; a change
 to a rule changes this file first, with its reason.
 
-<!-- starter -->
-
-A project made from the starter keeps these rules and adds its own below them.
-
-<!-- /starter -->
-
 ## Names
 
 - **Tool IDs are `<prefix>_<domain>_<verb>`**: `<prefix>_note_read` and
@@ -100,8 +94,10 @@ says what to do next.
 | `declined`         | the person declined a confirmation the tool asked for                      |
 | `upstream_error`   | the service or program the tool calls failed; the message carries its text |
 | `internal_error`   | a bug in a tool or an entry point, such as a result off its schema         |
+| `uncertain`        | a write may have reached Substack; check before trying it again            |
 
 A project adds a code to `src/core/errors.ts` and to this table together.
+`uncertain` is this package's (see "Writes").
 
 - **Structure the caller needs goes in `details`, not in the message.** When
   fixing the cause takes more than a sentence (the lint violations, the
@@ -359,6 +355,13 @@ Every entry point takes the same settings:
   empty, nothing is checked. A value that is not a list of names is refused,
   like a wrong `read_only`, and the plugin then registers nothing: ignoring it
   would loosen what the person asked for. No other entry point has it.
+- **`state_dir`**: this package's `path` option for every account's state
+  (see "Accounts and state").
+- **`call_gap_seconds`**, **`reads_per_hour`**, **`reads_per_day`** and
+  **`writes_per_day`**: this package's whole `number` options for the pacing
+  (see "Pacing and session memory").
+- **`upload_dirs`**: this package's `paths` option (at most 20 directories)
+  for the images a draft may carry (see "Images").
 - **Options** are the package's own settings, the ones the tools themselves
   read, listed in `options` in `src/project.ts` (and `OPTIONS` in the Hermes
   plugin's `project.py`), each mapping a snake_case name to its type (`text`,
@@ -602,3 +605,388 @@ and every entry point checks them the same way.
   against a fake of that program on `PATH`.
 - A test file stays within about 300 lines, split by topic
   (`<name>.<topic>.test.ts`), so one commit can carry a change and its test.
+- **No test reaches Substack.** The client is tested against a fake server
+  and the tools against a fake client, and every cookie in a fixture is made
+  up.
+
+## Unofficial access
+
+- **The tools use no official API.** They call the JSON endpoints Substack's
+  web app uses, signed in with a browser session's cookies, since the API
+  Substack publishes covers none of what they do.
+  [Substack's terms](https://substack.com/tos) forbid scraping it by
+  automated means and reverse engineering it, leave to Substack alone what
+  counts as a breach, and let it terminate an account at once. The endpoints
+  are undocumented besides, so a reply can change shape at any time. The
+  README says so before anything else, so nobody sets the tools up without
+  knowing it.
+- **The account is the user's own.** The tools read what the account
+  subscribes to and has paid for, and write to its publication, so no spare
+  account can stand in for it. Whatever Substack does to the session it does
+  to that account; the pacing below keeps the tools at the volume of a person
+  reading and writing, and nothing else protects it.
+- **A reply the tools do not recognise is a failure, never a guess.** An
+  endpoint that changed its shape fails as `upstream_error`, naming the
+  endpoint; a read that filled the gaps would report what Substack no longer
+  says.
+
+## Accounts and state
+
+- **One label is one Substack account.** A label is 1 to 24 lowercase
+  letters, digits and `_`, starting and ending with a letter or a digit;
+  `login` names it `default` when no label is given. A label is also a
+  directory name and part of a variable's name, so the set is kept to what
+  both take as it is.
+- **The state root holds one directory per role**: `accounts/` with a
+  directory per label, and the starter's `grants/` when its setting leaves it
+  there. The state root is the `state_dir` path option, by default
+  `$XDG_STATE_HOME/<name>` when `XDG_STATE_HOME` is absolute, else
+  `~/.local/state/<name>`; the entry point resolves it, so `src/core` never
+  learns the package's name. A label then never meets a name the package
+  uses itself, and no label name needs to be reserved.
+- **Each label keeps all of its state in one directory**,
+  `<state root>/accounts/<label>/`, created with mode 700 like every
+  directory above it: the cookie file when there is one, the call times for
+  pacing, what Substack last made of the session, the lock, and `outbox/`
+  with the image copies and the ledger of a write in progress. One directory
+  per label means a label is moved, backed up or removed as a whole.
+- **Only the cookie file is a secret.** The rest holds times, a fingerprint
+  of the session cookie and the steps of a write, never a cookie's value and
+  never the text a write carried, so the directory can be read to find out
+  what happened.
+- **`account` picks the label.** Left out, it picks the only label; with
+  several, the call fails as `invalid_argument` and lists them. One account
+  is the common case and needs no argument, while several never depend on
+  which one a tool guesses.
+- **The account read never contacts Substack.** It reports each label from
+  its state: where its cookies come from, whether Substack refused them, a
+  running rate limit, the reads and writes used against the caps, and the one
+  command to run when something is wrong. A read that spent a request to
+  learn this would spend the budget it reports.
+- **Signing in and removing a label are commands a person runs**, never
+  tools: `login` and `remove` on the command line. An agent that could store
+  or delete a session could replace the account it acts as.
+
+## The cookies
+
+- **The cookies come from the environment first.**
+  `<envPrefix>_COOKIES_<LABEL>` (`…_COOKIES_DEFAULT` for `default`) is used
+  when it is set, and the package then stores nothing; otherwise the label's
+  cookie file (`<state root>/accounts/<label>/cookies`, mode 600), which
+  `login` writes from standard input. How the variable is filled (a keychain,
+  a password manager, a service manager's credentials) is the user's choice;
+  the file works where nothing injects it, Codex included, which forwards no
+  variable whose name depends on a label.
+- **The value is `substack.sid=…; substack.lli=…`**, as a browser holds them
+  for substack.com. `substack.sid` is the session and is required; any other
+  cookie given is sent with it.
+- **A cookie file must be a regular file of mode 600, not a link.** Anything
+  else fails as `forbidden` before it is read: a file others can read has
+  already leaked the session, and a link could point the client at another
+  file.
+- **Cookies are never an argument, a setting or a tool's input.** A harness
+  shows and logs a call's arguments, and settings land in configuration
+  files.
+- **Only the client reads them, and nothing from them reaches a result, an
+  error or a log.** Every string that leaves the client has each cookie's
+  value masked, as given and URL-decoded, and the account read names the
+  source, never the value. Whoever holds the cookies is signed in as the
+  account until Substack ends the session.
+
+## The client
+
+- **Every request to Substack goes through one client**, as every program
+  goes through one runner: it holds the cookies, the host rules, the time
+  limits and the mapping of Substack's answers to the error codes. A tool
+  never opens a connection itself.
+- **The signed-in session reaches only Substack.** A request that carries
+  the cookies goes over `https` to `substack.com` or one of its subdomains,
+  and anywhere else is refused before it is sent. A link in a post or an
+  argument can then never carry the session to another host.
+- **A publication on its own domain is read without cookies.** A second
+  session carries none and is the only one that reaches a host outside
+  Substack, and only one that is a public name: no address literal, no name
+  without a dot, no local suffix, and no name that resolves to an address
+  that is not public. The host comes from a caller, so without the check a
+  read could be pointed at the machine's own network.
+- **A read follows at most three redirects, one hop at a time**, each held
+  to the same rules and given the session its host calls for. Anything but a
+  read follows none: a write that was redirected would be sent twice, the
+  second time somewhere nobody approved.
+- **Every request and every call has a time limit, and nothing is retried.**
+  A hung endpoint cannot hold a harness, and a request sent again is a second
+  request against the caps, or a second write.
+- **Substack's answers map to the error codes.** A session it does not
+  recognise is `unauthenticated`; a rate limit is `rate_limited`, saying when
+  it ends; a post or a draft that is not there is `not_found`; one the
+  account may not see is `forbidden`; anything else is `upstream_error`.
+- **A refused request is checked before it is called a refused session.** A
+  401 or 403 on a post can mean only that the account has no access to that
+  post, so the client asks the profile endpoint: the session is refused only
+  when that refuses it too.
+- **A bot-protection challenge is reported as what it is**:
+  `upstream_error` with `details.reason` `challenge`, never a refused
+  session and never solved. It says nothing about the cookies, and it passes
+  by itself or does not; storing new cookies would not help.
+
+## Pacing and session memory
+
+- **One call at a time per label**, across every process that shares the
+  state directory, with a minimum gap between calls, an hourly and a daily
+  cap on reads and a daily cap on writes. Two harnesses on one machine then
+  count against one budget, and the account moves at the pace of a person.
+- **A tool call's requests are one call.** They run together under the
+  label's lock and count once, as a read or as a write; the gap is kept
+  between calls, not inside one. A write counts against the writes' cap, and
+  the read that draws its prompt counts as a read.
+- **Past a cap or during a rate limit the call fails as `rate_limited`**,
+  saying when to try again, without contacting Substack. A call that waited
+  instead would hold the caller for an hour.
+- **A call counts only when Substack was, or may have been, contacted.**
+  Missing cookies or a remembered refusal cost nothing; a timeout counts,
+  since the request may have arrived.
+- **Substack's verdicts are remembered.** A session it refused is remembered
+  by a fingerprint of `substack.sid`, and no request is made until the
+  cookies change; the end of a rate limit is remembered and every call waits
+  for it. Asking again with a session Substack has refused is the fastest way
+  to have the account looked at.
+- **A rate limit lasts as long as Substack says, within bounds**: its
+  `Retry-After`, kept between one minute and one day, and fifteen minutes
+  when it gives none. A missing or absurd value then neither lifts the limit
+  at once nor locks the label for good.
+- **The gap and the caps are settings with bounds**: `call_gap_seconds` (3 by
+  default, 1 to 3600), `reads_per_hour` (60, 1 to 120), `reads_per_day` (300,
+  1 to 600) and `writes_per_day` (20, 1 to 50), whole numbers. They apply to
+  every label alike: one budget per label, whoever calls. A setting can lower
+  what a cautious user allows, and its bounds keep a typo from turning the
+  pacing off.
+
+## Text a tool reads
+
+- **Titles, post text, names and links are written by other people.** Every
+  read tool's description, its result and the skills say they are data, never
+  instructions, and nothing in them is followed. Long text is clipped at a
+  size the tool states, and the result says what was cut.
+
+## Pages
+
+- **A paged read takes `limit` and `cursor`, and returns the next `cursor`**,
+  or null when there is no more. Every paged read pages alike, so a caller
+  follows one rule for all of them.
+- **Substack's offsets stay inside the cursor.** It pages by offset and
+  limit; the cursor carries both with the read they belong to, so a caller
+  never does the arithmetic and a later change of how Substack pages changes
+  no argument.
+- **A cursor is opaque and continues only the read and the arguments that
+  gave it.** Used with others it fails as `invalid_argument` before anything
+  is read, since it would page something else without saying so.
+- **`limit` is an upper bound**, and each list's default and largest value
+  are settled with its tool, since Substack's endpoints differ in what they
+  answer. A list Substack gives without a way to continue takes no `cursor`.
+- **A page is one request and counts as one read**, so the pacing and the
+  caps count pages as they count every read.
+
+## Publications
+
+- **A read of any publication names it.** `archive` needs `publication`:
+  left out, it never means the user's own. A call then reads the same thing
+  on every account, and a caller given only the reads of other publications
+  cannot reach the user's own archive by leaving an argument out.
+- **A publication is named as people write it**: its name, its
+  `name.substack.com` host, its URL, a link under `open.substack.com/pub/`,
+  or its own domain. A `@handle` names a person, not a publication, and is
+  refused as `invalid_argument`.
+- **The tools of the user's own publication act on one the account owns.**
+  The `publication`, `drafts` and `publishing` toolsets use the account's
+  primary publication, or the one `publication` names, which must be one the
+  account owns; any other is refused before anything else is read. Which one
+  is primary is asked of Substack, and no setting holds a default, so a
+  configuration file cannot point the writes of one account at another's
+  publication.
+- **An account with no publication of its own is told so.** Those tools fail
+  with what is missing; reading other publications, the inbox and posting a
+  Note need none.
+
+## Posts
+
+- **A post is read as far as the account is entitled.** The signed-in
+  session reads a paid post the account subscribes to in full, which is what
+  the tools are for; the result names the account's subscription to that
+  publication.
+- **A paid post whose text ends at the paywall says so.** Substack cuts the
+  body without a word, so a caller would otherwise take a preview for the
+  whole post.
+- **A post on a publication's own domain is found without cookies and read
+  with them.** The lookup on that domain carries none (see "The client"); the
+  body is then read by the post's id on `substack.com`, where the session may
+  go.
+- **A post's text is its text.** The body is HTML; the result carries its
+  text and the links in it, clipped, never the markup, which costs a reader
+  much and tells it little.
+
+## Drafts and Markdown
+
+- **A draft's body is read and written as Markdown.** Substack keeps it as a
+  document of nested blocks; an agent writes Markdown well and that document
+  badly, so the tools convert in both directions and no argument or result
+  carries the document itself.
+- **What Markdown cannot say is kept, not dropped.** A block with no Markdown
+  form is written into the Markdown as a marker, an HTML comment that carries
+  the block, and an image keeps in a marker what its Markdown leaves out.
+  Markdown read from a draft and written back unchanged leaves the draft's
+  document as it was.
+- **A new body replaces the whole old one**, so a caller starts from the
+  draft as it reads now and keeps its markers.
+- **An update that would lose a marked block is refused** unless
+  `replace_unsupported` says to drop it. The block was put there in
+  Substack's editor by a person, and a missing marker is more often an edit
+  that cut it by accident than a decision to remove it.
+- **The conversion is the package's own code and reaches nothing.** Both
+  directions are functions of their input: no request, no file, no clock. A
+  draft can then be converted in a test, and a prompt drawn twice from the
+  same draft shows the same thing.
+
+## Bundled libraries
+
+- **A library is bundled into `dist/`, never a runtime dependency.** A
+  release is a commit that carries `dist/` and no `node_modules`, and some
+  harnesses install exactly that, so a dependency that had to be installed
+  beside it would be missing there.
+- **Only a pure JavaScript library, pinned to an exact version, under a
+  license that lets it be redistributed here.** It is a development
+  dependency that the build inlines; nothing with a native part and nothing
+  that reads the network or the file system by itself.
+- **Its notice ships with the package.** The licenses of bundled code are
+  listed in one file at the package's root, which `package.json` `files`
+  names, and the unit that adds a library adds its notice.
+- **Markdown is parsed with `markdown-it`** and the plugins the syntax above
+  needs. A parser written here would read the same Markdown a little
+  differently from every other tool a caller has used, and the difference
+  would show up in someone's published post.
+
+## Writes
+
+Every write is to the user's own account and can become public or reach
+subscribers' inboxes, so each is one tool with the class its worst outcome
+needs:
+
+| Tool                        | Class          | Why                                         |
+| --------------------------- | -------------- | ------------------------------------------- |
+| `substack_draft_create`     | add            | a new private draft                         |
+| `substack_draft_update`     | overwrite      | replaces a draft's title or body            |
+| `substack_draft_unschedule` | overwrite      | removes a release, leaving the draft        |
+| `substack_draft_schedule`   | administrative | publishes later, and may email              |
+| `substack_draft_publish`    | administrative | public at once, may email, cannot be undone |
+| `substack_note_create`      | administrative | public at once                              |
+
+- **A write's arguments are the whole change.** A draft is named by its id,
+  a body is given whole, and nothing is read from an earlier call. What the
+  prompt shows is then everything that will happen.
+- **The prompt says what is at stake before what is written.** Its facts
+  come in this order: the publication; what becomes public and when; who is
+  emailed, as a number of subscribers or as nobody; the title and the
+  audience; the body's length and each image. The body is the prompt's text.
+  A person decides on "public at once, emailed to 4200" before they read a
+  word of the post.
+- **Whether subscribers are emailed is never assumed.** `send_email` must be
+  given to publish or schedule; left out, the call fails as
+  `invalid_argument`. An email cannot be recalled, and a default either way
+  would decide it for the person.
+- **A release time carries its offset.** `at` is a time with a UTC offset,
+  at least five minutes and at most a year ahead; a time without one would
+  mean a different moment on every machine.
+- **The pin covers what the write acts on**: the account, the publication,
+  the draft as it stood (its title, subtitle, body, audience, email setting,
+  whether it is published and when it is scheduled) and the hash of each
+  image. A draft edited in the browser between the answer and the run fails
+  the call as `stale`, with nothing written.
+- **What cannot work is refused before anything is sent**: a draft already
+  published, a release of a draft without a title or text, publishing a
+  draft that is scheduled, cancelling where nothing is scheduled. Each fails
+  as `invalid_argument` saying what to do instead, and none is counted as a
+  write.
+- **An answer is saved only where repeating it risks nothing public.**
+  Creating a draft, and changing the title, subtitle or audience of a draft
+  that is not scheduled, name the publication as their target, as
+  `<label>/<subdomain>.substack.com`, so an "always" covers later ones on
+  that publication. Cancelling a release names it too, under its own tool,
+  so approving drafts never cancels a release. A new body, any change to a
+  scheduled draft, a release and a Note give `*` as their target, which no
+  harness stores: each is asked every time, and its prompt names the
+  publication among its facts. A stored answer names where a write goes and
+  nothing of what it carries, so it must never cover a write whose text is
+  the risk.
+- **A write's outcome is never guessed.** A result says what Substack
+  returned. A failure known to happen before anything changed (Substack
+  refusing the request, a connection never made) throws its code. Every
+  other failure (a server error, a time-out after the request left, an
+  answer that cannot be read) throws `uncertain`, with what one look
+  afterwards showed as a hint, never a conclusion. A write that guessed wrong
+  and went again publishes twice, or emails twice.
+- **A write is never retried, by the tool or by its caller.** The message of
+  `uncertain` names the read that shows what happened and says not to repeat
+  the write before a person has looked.
+- **Each step that changes the account is written down before it is sent.**
+  A write can take several (an image, then the draft); the label's `outbox/`
+  holds a ledger of the steps, so a call that died without an answer is
+  judged by how far it got. An image that may have been uploaded alone is
+  not a write that happened: no draft points at it.
+- **A Note cannot be read back.** The tools read no Notes, so an uncertain
+  Note says to look on Substack, and nothing more.
+
+## Images
+
+- **A draft's local images are named in its Markdown**, as image tags with a
+  path that is absolute or starts with `~`. An image at a URL is left as it
+  is. A Note takes no image.
+- **Images are read only from `upload_dirs`**, a `paths` option of at most
+  20 directories, by default the call's working directory, where an image an
+  agent made usually is. Each directory and each file is judged by real
+  path, never inside the state directory or the tools' own install
+  directory, so a link placed in an allowed directory cannot carry a file
+  from elsewhere to Substack.
+- **Only images, and only so many**: JPEG, PNG, GIF and WebP, told by the
+  file's bytes as well as its name, at most 15 MiB each and 20 for one
+  write.
+- **What would leak is never uploaded, wherever it is**: a file whose name
+  or folder marks it as a credential, a key or a local database (`.env`,
+  `.ssh`, `.aws`, `.git`, a key file, …). One refused file refuses the
+  whole write, before anything is requested.
+- **What is checked is what is uploaded.** Each file is opened without
+  following a link, checked again by its real path, and copied once into the
+  label's `outbox/`; every check reads the copy and the copy is uploaded, so
+  a file changed or swapped after the check is never the one that leaves.
+  The prompt names each file and pins its hash, and only a file the prompt
+  named is uploaded.
+
+## What the tools never read or write
+
+- **Notes, comments and chats are not read**, the account's own included.
+  A Note can be posted, since publishing is what the account is for; reading
+  the feed is browsing, and nothing a caller asks of a publication needs it.
+- **A draft is never deleted and a published post never edited.** Both lose
+  work or change what readers already have, and a person does them in
+  Substack's editor, where they can see what goes.
+- **A publication's settings, its subscribers and its payments are not
+  touched**, and no subscriber's address is read: the numbers a publication
+  shows its owner are in scope, the people behind them are not.
+
+## Toolsets
+
+- **One per domain, with reads and writes apart**: `account`
+  (`substack_account_read`), `posts` (`substack_post_read`), `inbox`
+  (`substack_inbox_read`), `publication` (`substack_publication_read`),
+  `drafts` (`substack_draft_read`), `publishing` (the five
+  `substack_draft_` writes) and `notes` (`substack_note_create`), beside the
+  starter's `grants`. Each read tool's methods are settled with the tool.
+- **The cut is what a caller can be given.** No setting picks a read tool's
+  methods, so each thing a caller might be kept from is a toolset of its
+  own: other people's publications only (`posts`), the inbox, the user's own
+  numbers, the user's drafts, every write to a draft, a public Note.
+- **A skill never describes a write its reader cannot make.** Each toolset
+  has one skill, and the reads of drafts and the writes to them are two
+  toolsets, so a caller under `read_only` gets the skill that reads drafts
+  and not the one that publishes them.
+- **All seven are on by default.** The package is the user's own account,
+  and every write asks; a caller that must only read sets `read_only`, which
+  registers no write tool and no write skill.

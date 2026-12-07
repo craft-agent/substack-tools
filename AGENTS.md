@@ -1,13 +1,6 @@
 # AGENTS
 
-<!-- starter -->
-
-agent-tool-starter is a GitHub template repository for tool packages that
-coding agents call; these rules are also those of every project made from it.
-
-<!-- /starter -->
-
-agent-tool-starter is a set of tools for coding agents, implemented once and
+substack-tools is a set of tools for coding agents, implemented once and
 delivered to several harnesses (OpenCode, Claude Code, Codex, Grok Build,
 Antigravity, Hermes Agent) from this repository. Releases are GitHub Releases
 tagged `v<version>`; consumers pin a tag or the same npm version.
@@ -38,14 +31,6 @@ tagged `v<version>`; consumers pin a tag or the same npm version.
   entry points. It uses `node:*` modules only, never a runtime's own globals,
   so it runs on Node and Bun.
 
-<!-- starter -->
-
-- **The starter knows no domain.** No tool, product or service of a project
-  made from it appears in the skeleton, beyond the example in
-  `src/core/example/`.
-
-<!-- /starter -->
-
 - **Tool IDs are a public interface.** Permission rules and skills key on them
   (`<prefix>_<domain>_<verb>`); renaming one is a breaking change.
 - **A tool's write class is its contract with the harness.** The class sets
@@ -54,6 +39,30 @@ tagged `v<version>`; consumers pin a tag or the same npm version.
   annotations are hints, never the boundary.
 - **Every program a tool runs goes through one runner**, which fixes a
   non-interactive environment and maps failures to error codes.
+- **Every request to Substack goes through the one client, under the label's
+  pacing.** A tool never opens a connection or the state files itself;
+  otherwise a call escapes the caps and the remembered refusal that keep the
+  account from being limited.
+- **Cookies never leave the client.** They are never an argument, a setting,
+  a tool's input, a result, an error or a log line, and every string that
+  leaves the client has them masked. Tests use made-up values.
+- **The session's cookies go only to `substack.com` and its subdomains.**
+  Every other host is read without them, and only when it is a public name; a
+  host a caller names must not receive the session or reach the local
+  network.
+- **A write is never retried, and one that may have reached Substack throws
+  `uncertain`**, never success or a plain failure: a wrong guess publishes
+  twice, or emails twice.
+- **Only a write that risks nothing public names a target that can be
+  saved.** A new body, a change to a scheduled draft, a release and a Note
+  give `*`, so a stored answer never covers a write whose text is the risk.
+- **Reads and writes stay in separate toolsets**, each with its own skill, so
+  a caller under `read_only` is given no skill that describes a write.
+- **A read of any publication names it.** No argument left out and no
+  setting means the user's own, so a call reads the same thing on every
+  account.
+- **No test reaches Substack.** The client is tested against a fake server
+  and the tools against a fake client.
 - **Every commit stays small.** The pre-commit hook rejects a commit over 500
   reviewable changed lines; split the change instead of raising the limit.
 
