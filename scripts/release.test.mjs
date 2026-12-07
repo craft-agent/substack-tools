@@ -165,7 +165,7 @@ describe("marketplaces", () => {
 describe("package files", () => {
   const manifests = [...VERSION_FILES, ...Object.keys(MCP_CONFIGS), ...MARKETPLACES, "__init__.py", HERMES_PACKAGE]
 
-  test.each(["dist", ...manifests])("%s is packed", (path) => {
+  test.each(["dist", "THIRD_PARTY_NOTICES.md", ...manifests])("%s is packed", (path) => {
     expect(isPacked(path, pkg.files)).toBe(true)
   })
 

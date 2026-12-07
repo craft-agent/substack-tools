@@ -24,6 +24,7 @@
   "files": [
     "dist",
     "skills",
+    "THIRD_PARTY_NOTICES.md",
     ".mcp.json",
     ".claude-plugin",
     ".codex-plugin",
@@ -58,6 +59,7 @@
     "@types/bun": "^1.4.4",
     "@types/node": "^24.19.2",
     "esbuild": "^0.28.2",
+    "htmlparser2": "12.0.0",
     "husky": "^9.1.7",
     "prettier": "3.9.10",
     "typescript": "^7.0.2",
