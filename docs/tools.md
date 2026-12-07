@@ -5,6 +5,15 @@ that tells an agent how to use its tools;
 [`settings.md`](settings.md#skills-and-toolsets) says which skills each harness
 registers.
 
+## Account (`account`)
+
+On by default. Reports each account set up from local state alone: it never
+contacts Substack and returns nothing of the cookies.
+
+| Tool                    | What it does                                                                       | Class |
+| ----------------------- | ---------------------------------------------------------------------------------- | ----- |
+| `substack_account_read` | report each account's cookies, remembered refusal, rate limit, usage and next step | read  |
+
 ## Grants (`grants`)
 
 Off by default. Delegates bounded writes for jobs where no person can answer;

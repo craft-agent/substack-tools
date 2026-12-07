@@ -2,7 +2,9 @@ import { z } from "zod"
 import { ToolError, abortError, defineTool, isWithin, type ToolSpec, type Translations, type WriteClass } from "../core"
 import type { EntryProfile } from "../entry/profile"
 import { NOTE_OPTION } from "../entry/options.testing"
+import { STATE_DIR_OPTION } from "../entry/state-dir"
 import { runCli, type CliIo } from "./cli"
+import type { LoginIo } from "./login"
 
 /** Fixtures the command-line tests share. */
 
@@ -10,7 +12,7 @@ import { runCli, type CliIo } from "./cli"
 export const PROFILE: EntryProfile = {
   name: "demo-tools",
   envPrefix: "DEMO",
-  options: { [NOTE_OPTION]: "text" },
+  options: { [NOTE_OPTION]: "text", [STATE_DIR_OPTION]: "path" },
   toolsets: { names: ["alpha", "beta"], defaults: ["alpha"] },
 }
 
@@ -198,8 +200,8 @@ export const gatedSpecs: ToolSpec[] = [
 
 export type Run = { code: number; stdout: string; stderr: string }
 
-/** Runs the command line over the fixture specs and collects what it writes. */
-export async function cli(argv: string[], stdin = "", overrides: Partial<CliIo> = {}): Promise<Run> {
+/** Runs the command line over the fixture specs and collects what it writes; `overrides` may also replace what `login` takes from its surroundings. */
+export async function cli(argv: string[], stdin = "", overrides: Partial<CliIo & LoginIo> = {}): Promise<Run> {
   let stdout = ""
   let stderr = ""
   const code = await runCli(argv, {

@@ -1,0 +1,76 @@
+# Accounts
+
+A label names one Substack account, `default` unless you name another; a call
+picks one with its `account` argument, which may be left out while there is
+only one. Everything the package keeps lives under the `state_dir`
+[setting](settings.md), by default `$XDG_STATE_HOME/substack-tools`, else
+`~/.local/state/substack-tools`, in one directory per role (each mode 700):
+
+```text
+<state root>/
+  accounts/<label>/   one account: its cookie file, the calls counted, the lock, Substack's verdicts
+  grants/             grants and their log, unless grants_dir moves them
+```
+
+Only the cookie file is a secret. The rest holds times and a fingerprint of
+the session cookie, so the directory can be read to find out what happened.
+
+## The cookies
+
+The tools sign in as your own account with the cookies a browser holds for
+substack.com. Whoever holds them is signed in as you until Substack ends the
+session, so they are never an argument, a setting or anything an agent is
+given: do not paste them into a conversation.
+
+A label's cookies come from `SUBSTACK_TOOLS_COOKIES_<LABEL>`
+(`SUBSTACK_TOOLS_COOKIES_DEFAULT` for `default`) when it is set and not blank,
+else from the label's cookie file (mode 600), which the login command writes
+from standard input. The value is `substack.sid=…; substack.lli=…`, copied
+from a browser signed in to substack.com: `substack.sid` is the session and
+is required, and any other cookie given is sent with it. Codex forwards no
+variable whose name depends on a label, so use the file there.
+
+## Setting up
+
+These are commands a person runs, never tools. `substack-tools-cli` is the
+package's command line
+(`npx -y -p @craftsamo/substack-tools@<version> substack-tools-cli …`), and
+each takes `--state-dir <path>` when the state root is not the default.
+
+```sh
+substack-tools-cli login [--account <label>]  # check the cookies with Substack and store them
+substack-tools-cli remove --account <label>   # delete an account's local state
+```
+
+`login` asks for the cookie string without echoing it on a terminal, or reads
+it piped, and checks that `substack.sid` is there. It then asks Substack once
+who the session signs in as, which counts as one read of that account, and
+writes the label's cookie file only when Substack names a signed-in user,
+saying who. When Substack does not accept the cookies, limits the account or
+does not answer, nothing is stored and an older cookie file stays as it was.
+With `SUBSTACK_TOOLS_COOKIES_<LABEL>` set it checks those cookies the same
+way and stores nothing.
+
+`remove` asks you to type the label back, or takes `--yes` where there is no
+terminal, and refuses while a call for the account is running. The variable,
+if you set one, stays yours to unset.
+
+## Pacing
+
+Every call for a label is paced, so the account moves at the pace of a
+person: one call at a time across every process sharing the state directory,
+`call_gap_seconds` apart, at most `reads_per_hour` and `reads_per_day` reads
+and `writes_per_day` writes (see [settings](settings.md) for the defaults and
+bounds). Past a cap, or while Substack rate-limits the account, a call fails
+as `rate_limited`, saying when to try again, without contacting Substack. A
+session Substack refuses is remembered, and nothing reaches Substack again
+until the cookies change.
+
+## When something is wrong
+
+`substack_account_read` reports each account from its local state, without a
+request: where its cookies come from, whether Substack refused them, a
+running rate limit, the calls used against the caps, and the one step to take
+next. When that step is signing in again, it gives the `login` command to
+run, and an error from any other tool that needs it carries the same command
+in `details.recovery_command`.

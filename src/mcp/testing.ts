@@ -78,6 +78,7 @@ export const settings = (overrides: Partial<EntrySettings> = {}): EntrySettings 
   confirm: "harness",
   options: {},
   grants: NO_GRANTS,
+  state_dir: join(tmpdir(), "mcp-test-state-unused"),
   ...overrides,
 })
 
