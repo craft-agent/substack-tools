@@ -4,6 +4,7 @@ description: "Unofficial Substack tools for coding agents: posts, inbox, stats, 
 manifest_version: 1
 requires_hermes: ">=0.22"
 provides_tools:
+  - substack_account_read
   - substack_grant_create
   - substack_grant_read
   - substack_grant_revoke
