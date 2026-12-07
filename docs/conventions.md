@@ -692,6 +692,10 @@ and every entry point checks them the same way.
   value masked, as given and URL-decoded, and the account read names the
   source, never the value. Whoever holds the cookies is signed in as the
   account until Substack ends the session.
+- **A value under eight characters is not masked.** A browser's cookies for
+  substack.com include flags and counters (`1`, `true`), and masking those
+  would blank ordinary words and numbers in every result; nothing that short
+  signs anyone in.
 
 ## The client
 
@@ -709,6 +713,15 @@ and every entry point checks them the same way.
   without a dot, no local suffix, and no name that resolves to an address
   that is not public. The host comes from a caller, so without the check a
   read could be pointed at the machine's own network.
+- **That session connects to an address it checked**, never to the name
+  again. A name looked up twice can answer with a public address for the
+  check and a private one for the connection.
+- **Neither session keeps a cookie a reply sets.** Each request carries what
+  the person supplied, or nothing, so no call depends on the one before it
+  and nothing a host sets comes back to it.
+- **A reply is at most 8 MiB once decoded**, and a larger one fails as
+  `upstream_error`. No endpoint the tools read comes near it, and a host a
+  caller named could otherwise send without end.
 - **A read follows at most three redirects, one hop at a time**, each held
   to the same rules and given the session its host calls for. Anything but a
   read follows none: a write that was redirected would be sent twice, the
