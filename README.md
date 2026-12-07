@@ -56,6 +56,21 @@ hermes plugins enable substack-tools
 [`docs/install.md`](docs/install.md) covers OpenCode V1, any other MCP host,
 and what each harness needs to know after installing.
 
+## Signing in
+
+The tools act as your own Substack account, with the cookies a browser holds
+for substack.com. A person stores them once, in a terminal, and never gives
+them to an agent:
+
+```sh
+substack-tools-cli login
+```
+
+It asks for `substack.sid=…; substack.lli=…` without echoing it, asks
+Substack once who that signs in as, and stores the cookies only when Substack
+names a signed-in user. [`docs/accounts.md`](docs/accounts.md) covers several
+accounts, the variable that can supply the cookies instead, and pacing.
+
 ## Tools and skills
 
 Each toolset comes with a skill that tells an agent how to use its tools.
@@ -89,6 +104,7 @@ write class.
 | Document                           | What it covers                                                                |
 | ---------------------------------- | ----------------------------------------------------------------------------- |
 | [Install](docs/install.md)         | every harness's install steps and what to know after installing               |
+| [Accounts](docs/accounts.md)       | the cookies, signing in and removing an account, pacing                       |
 | [Tools](docs/tools.md)             | every tool, by toolset, with what it does and its write class                 |
 | [Settings](docs/settings.md)       | the settings, their flags and variables, and where each harness reads them    |
 | [Permissions](docs/permissions.md) | which calls each harness asks about, and grants for writes no one can approve |
