@@ -14,6 +14,7 @@ import {
 } from "../core"
 import type { EntryProfile } from "../entry/profile"
 import { NOTE_OPTION } from "../entry/options.testing"
+import { STATE_DIR_OPTION } from "../entry/state-dir"
 
 /** Fixtures the OpenCode plugin tests share. */
 
@@ -21,7 +22,7 @@ import { NOTE_OPTION } from "../entry/options.testing"
 export const PROFILE: EntryProfile = {
   name: "demo-tools",
   envPrefix: "DEMO",
-  options: { [NOTE_OPTION]: "text" },
+  options: { [NOTE_OPTION]: "text", [STATE_DIR_OPTION]: "path" },
   toolsets: { names: ["alpha", "beta"], defaults: ["alpha"] },
 }
 

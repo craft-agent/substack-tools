@@ -20,7 +20,10 @@ config_schema:
     description: "No person can answer: writes run only under a grant that covers them."
   grants_dir:
     type: str
-    description: Where grants and their use are kept; default under the user's state directory.
+    description: Where grants and their use are kept; default grants under the state directory.
+  state_dir:
+    type: str
+    description: The directory the package keeps its state in; default under the user's state directory.
   tools:
     type: list
     description: Single tools to add by id, whatever their toolset.
