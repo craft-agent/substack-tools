@@ -11,7 +11,7 @@ import {
 } from "../core"
 import { PROJECT } from "../project"
 import { PROJECT_PROFILE, type EntryProfile } from "./profile"
-import { homeOf, stateDirSettings, type Environment, type StateDirSettings } from "./state-dir"
+import { STATE_DIR_OPTION, homeOf, stateDirSettings, type Environment, type StateDirSettings } from "./state-dir"
 
 /** Who asks the person before an administrative tool acts: the harness, or the tool through the client's form. */
 export type ConfirmMode = "harness" | "elicitation"
@@ -376,6 +376,55 @@ export function parseTargetSettings(
   const options = optionsFrom(flags, env, profile)
   const state = stateDirSettings(options, env, profile)
   return { options, grants: grantsFromText(flags, state.state_dir, env, profile), ...state }
+}
+
+/** The options a command takes and the state directory among them, read from its flags and variables: any other flag is `invalid_argument`, and no other option's variable is read, so one that is wrong cannot stop the command. */
+function parseOnly(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  profile: EntryProfile,
+  names: readonly string[],
+): { options: ToolOptions; state: StateDirSettings } {
+  const only: EntryProfile = {
+    ...profile,
+    options: Object.fromEntries(Object.entries(profileOptions(profile)).filter(([name]) => names.includes(name))),
+  }
+  const flags = readFlags(argv, only)
+  const other = Object.keys(flags).find((name) => !names.includes(name))
+  if (other !== undefined) {
+    throw new ToolError("invalid_argument", `Unknown option "${settingOptions(only)[other]!.flag}".`)
+  }
+  const options = optionsFrom(flags, env, only)
+  return { options, state: stateDirSettings(options, env, only) }
+}
+
+/**
+ * Reads the state directory from the command line and environment of a
+ * command that takes no other setting: any other flag is `invalid_argument`,
+ * and no other setting's variable is read.
+ */
+export function parseStateDirOnly(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  profile: EntryProfile = PROJECT_PROFILE,
+): StateDirSettings {
+  return parseOnly(argv, env, profile, [STATE_DIR_OPTION]).state
+}
+
+/**
+ * Reads the state directory and the package options in `names` as
+ * `parseStateDirOnly` reads the state directory, for a command that needs a
+ * few of the tools' settings: a value outside its option's type or bounds is
+ * `invalid_argument`, and no other setting's variable is read.
+ */
+export function parseStateDirAnd(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  names: readonly string[],
+  profile: EntryProfile = PROJECT_PROFILE,
+): Pick<ToolEntrySettings, "options" | "state_dir"> {
+  const { options, state } = parseOnly(argv, env, profile, [STATE_DIR_OPTION, ...names])
+  return { options, ...state }
 }
 
 /**
