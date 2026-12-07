@@ -68,6 +68,7 @@ export {
   omittedBy,
   wholeCallDescription,
 } from "./describe"
+export { requireRuntime, type ToolRuntime } from "./runtime"
 export { PIN_PATTERN, pinOf } from "./pin"
 export { sizeFact } from "./facts"
 export {
