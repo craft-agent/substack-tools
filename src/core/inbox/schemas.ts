@@ -1,9 +1,9 @@
 import { z } from "zod"
 import { postSchema } from "../posts/shape"
-import { cursorArgument, cursorResult } from "../substack/page"
+import { accountArgument, accountResult, cursorArgument, cursorResult } from "../substack/page"
 
 export const inboxReadInput = z.strictObject({
-  account: z.string().optional().describe("The account's label; may be left out while only one account is set up."),
+  account: accountArgument(),
   cursor: cursorArgument(),
 })
 
@@ -28,7 +28,7 @@ export const inboxPostSchema = postSchema.extend({
 
 /** What the inbox read returns: one page of posts. */
 export const inboxReadOutput = z.object({
-  account: z.string().describe("The label of the account that read."),
+  account: accountResult,
   posts: z.array(inboxPostSchema).describe("The page of posts, in Substack's order."),
   cursor: cursorResult,
   note: z.string(),

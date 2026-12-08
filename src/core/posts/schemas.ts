@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { cursorArgument, cursorResult, limitArgument } from "../substack/page"
+import { accountArgument, accountResult, cursorArgument, cursorResult, limitArgument } from "../substack/page"
 import { postSchema } from "./shape"
 
 /** The methods of the post read. */
@@ -35,7 +35,7 @@ export const postReadInput = z.strictObject({
   method: z
     .enum(POST_METHODS)
     .describe("What to read: `archive`, the posts of a publication, newest first; `view`, one post with its text."),
-  account: z.string().optional().describe("The account's label; may be left out while only one account is set up."),
+  account: accountArgument(),
   publication: z
     .string()
     .max(MAX_PUBLICATION_LENGTH)
@@ -83,7 +83,7 @@ const paywallSchema = z
  */
 export const postReadOutput = z.object({
   method: z.enum(POST_METHODS),
-  account: z.string().describe("The label of the account that read."),
+  account: accountResult,
   note: z.string(),
   publication: z.string().optional().describe(`${ARCHIVE}the host that was read, such as \`name.substack.com\`.`),
   query: z

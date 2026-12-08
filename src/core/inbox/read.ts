@@ -5,7 +5,7 @@ import { substackCall, type SubstackCall } from "../substack/call"
 import { failure } from "../substack/client-reply"
 import { clipCodePoints, oneLine, UNTRUSTED_NOTE } from "../substack/clip"
 import { decodeCursor, encodeCursor, type CursorScope } from "../substack/cursor"
-import { publicationHost } from "../substack/publications"
+import { hostOrNull, substackHost } from "../substack/publications"
 import { defineTool } from "../tool"
 import { inboxReadInput, inboxReadOutput, type InboxPost, type InboxReadInput, type InboxReadOutput } from "./schemas"
 
@@ -18,9 +18,6 @@ const INBOX_PAGE_SIZE = 20
 
 /** The scope of an inbox cursor: the read has no argument that changes what it reads. */
 const INBOX_SCOPE: CursorScope = { read: "inbox", args: {} }
-
-/** What a publication's subdomain is followed by to make its host. */
-const SUBSTACK_SUFFIX = ".substack.com"
 
 /** The name and host of a publication, as the inbox lists it; `null` where it gives none. */
 type PublicationInfo = { name: string | null; clippedName: boolean; host: string | null }
@@ -39,22 +36,11 @@ function unexpectedReply(): ToolError {
   return failure("upstream_error", "unexpected_reply", "The inbox did not come back as a list of posts.")
 }
 
-/** The host `value` names when `publicationHost` accepts it, else `null`; never throws. */
-function hostOrNull(value: unknown): string | null {
-  if (typeof value !== "string") return null
-  try {
-    return publicationHost(value)
-  } catch {
-    return null
-  }
-}
-
 /** What the inbox says about one publication: its name cut to `MAX_NAME`, and its own domain or its `substack.com` host. */
 function publicationInfo(publication: Record<string, unknown>): PublicationInfo {
   const full = typeof publication.name === "string" ? oneLine(publication.name) : ""
   const name = full === "" ? null : clipCodePoints(full, MAX_NAME)
-  const subdomain =
-    typeof publication.subdomain === "string" ? hostOrNull(`${publication.subdomain}${SUBSTACK_SUFFIX}`) : null
+  const subdomain = typeof publication.subdomain === "string" ? substackHost(publication.subdomain) : null
   const host = hostOrNull(publication.custom_domain) ?? subdomain
   return { name: name?.text ?? null, clippedName: name?.cut ?? false, host }
 }
