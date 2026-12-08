@@ -34,7 +34,12 @@ const MS_PER_SECOND = 1000
 /** The gap between calls and the caps on them. */
 export type PaceSettings = { gapMs: number; readsPerHour: number; readsPerDay: number; writesPerDay: number }
 
-/** What a call is: a read or a write, each with its own cap. */
+/**
+ * What a call is: a read or a write, each with its own cap. A write is checked
+ * against the writes' cap before it starts, and against no read cap. It is
+ * counted as a write only when it sent a request that changes something;
+ * otherwise it is counted as a read.
+ */
 export type CallKind = "read" | "write"
 
 /** How many counted calls fall in each rolling window. */
@@ -147,11 +152,15 @@ function recordedRateLimit(stored: string | null, said: number | undefined, now:
 
 /**
  * The state after a call of `kind` that `report` describes, as a new state:
- * entries a day old or more are dropped, the call is counted when the report
- * says Substack was contacted, a verdict on the session sets or clears the
- * refusal (a live one clears it whatever fingerprint it was stored for) and a
- * rate limit is kept or extended, never shortened. A refusal and a rate limit
- * never touch each other.
+ * entries a day old or more are dropped; the call is counted when the report
+ * says Substack was contacted. It counts among the writes when `kind` is
+ * `write` and the report says a request that changes something reached, or
+ * may have reached, Substack (`wrote`); otherwise it counts among the reads,
+ * so a write that only read or never sent its change costs no write. A
+ * verdict on the session sets or clears the refusal (a live one clears it
+ * whatever fingerprint it was stored for), and a rate limit is kept or
+ * extended, never shortened. A refusal and a rate limit never touch each
+ * other.
  */
 export function recorded(
   state: PacingState,
@@ -162,7 +171,7 @@ export function recorded(
 ): PacingState {
   const reads = within(state.reads, now, DAY_MS)
   const writes = within(state.writes, now, DAY_MS)
-  if (report.contacted) (kind === "read" ? reads : writes).push(now)
+  if (report.contacted) (kind === "write" && report.wrote ? writes : reads).push(now)
 
   let { refused } = state
   if (report.session?.active === false) {

@@ -90,12 +90,14 @@ async function underLock<T>(options: PacedCallOptions<T>, sleep: Sleep): Promise
  * gives `run` one client whose time limit starts after the gap.
  *
  * Whatever `run` does, an abort included, is recorded when it changed
- * something: the call is counted when the client contacted, or may have
- * contacted, Substack, and a verdict on the session or a rate limit is
- * remembered even when `run` then fails. `run`'s result and errors are passed
- * on untouched; when recording fails, `run`'s own error is still the one
- * thrown, and after a result the recording's error is: a call that was made and
- * not counted must not look like a success.
+ * something. The call is counted when the client contacted, or may have
+ * contacted, Substack: as a write only when `kind` is `write` and a request
+ * that changes something was sent, otherwise as a read (a write call that only
+ * read, or whose change never left, is a read). A verdict on the session or a
+ * rate limit is remembered even when `run` then fails. `run`'s result and
+ * errors are passed on untouched; when recording fails, `run`'s own error is
+ * still the one thrown, and after a result the recording's error is: a call
+ * that was made and not counted must not look like a success.
  */
 export async function pacedCall<T>(options: PacedCallOptions<T>): Promise<T> {
   const { paths, now, signal, lockWaitMs = DEFAULT_LOCK_WAIT_MS, sleep = abortableSleep } = options
