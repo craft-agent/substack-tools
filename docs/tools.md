@@ -23,6 +23,16 @@ paged: each page is one read counted against the account's pacing.
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | `substack_post_read` | list a publication's posts, newest first, or search them (`archive`); read one post's text and links as far as the account may read it (`view`) | read  |
 
+## Inbox (`inbox`)
+
+On by default. Reads the posts of the publications the account subscribes to,
+in Substack's own order, paged: each page is one read counted against the
+account's pacing.
+
+| Tool                  | What it does                                                                            | Class |
+| --------------------- | --------------------------------------------------------------------------------------- | ----- |
+| `substack_inbox_read` | read one page of the account's inbox, with the name and host of each post's publication | read  |
+
 ## Grants (`grants`)
 
 Off by default. Delegates bounded writes for jobs where no person can answer;
