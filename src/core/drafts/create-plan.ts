@@ -15,7 +15,7 @@ export type CreatePlan = BodyPlan & {
 }
 
 /** The title of a call: trimmed, `invalid_argument` when nothing is left. */
-function titleOf(title: string): string {
+export function titleOf(title: string): string {
   const trimmed = title.trim()
   if (trimmed === "") throw new ToolError("invalid_argument", "The title is blank; a draft needs a title.")
   return trimmed

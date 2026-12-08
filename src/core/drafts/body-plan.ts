@@ -34,14 +34,23 @@ function unconvertedRefusal(unconverted: readonly Unconverted[]): ToolError {
   )
 }
 
+/** The blank-body refusal: `invalid_argument` for Markdown with nothing in it. */
+function refuseBlankBody(markdown: string): void {
+  if (markdown.trim() === "") throw new ToolError("invalid_argument", "The Markdown is blank; a draft needs a body.")
+}
+
+/** What a conversion made of Markdown, as a body: the refusal when it left constructs unconverted, else the plan. */
+export function bodyPlanOf({ document, kept, localImages, unconverted }: FromMarkdown): BodyPlan {
+  if (unconverted.length > 0) throw unconvertedRefusal(unconverted)
+  return { document, kept, localImages, paths: [...new Set(localImages.map(({ path }) => path))] }
+}
+
 /**
  * The document a body of Markdown makes, with no document to be like: a new body takes the shapes measured in the
  * editor. `invalid_argument` for a blank body and for Markdown that has no form in the document
  * (`details.reason` `unconverted`); nothing is read from disk or sent.
  */
 export function planBody(markdown: string): BodyPlan {
-  if (markdown.trim() === "") throw new ToolError("invalid_argument", "The Markdown is blank; a draft needs a body.")
-  const { document, kept, localImages, unconverted } = markdownToDocument(markdown)
-  if (unconverted.length > 0) throw unconvertedRefusal(unconverted)
-  return { document, kept, localImages, paths: [...new Set(localImages.map(({ path }) => path))] }
+  refuseBlankBody(markdown)
+  return bodyPlanOf(markdownToDocument(markdown))
 }

@@ -8,7 +8,7 @@ import { keptTypes } from "./view"
 import type { DraftCreateInput } from "./write-schemas"
 
 /** The label of the `Body` fact and of the text of a draft's description. */
-const BODY_LABEL = "Body"
+export const BODY_LABEL = "Body"
 
 /** The words of the `Effect` fact of a write that only makes a draft. */
 const PRIVATE_DRAFT_EFFECT = "Private draft; nothing is published or emailed"
@@ -33,21 +33,26 @@ export function bodyFact(markdown: string): CallFact {
 }
 
 /**
- * The `Carried whole` fact: how many nodes the Markdown carries in markers and their types as `view` names them; none
- * when it carries none.
+ * The fact `label` of `nodes`: how many there are and their types as `view` names them, as `1 node: button`; none
+ * when there are none.
  */
-export function carriedWholeFacts(kept: readonly DocNode[]): CallFact[] {
-  if (kept.length === 0) return []
-  const count = kept.length
+export function nodesFacts(label: string, nodes: readonly DocNode[]): CallFact[] {
+  if (nodes.length === 0) return []
+  const count = nodes.length
   return [
     {
-      label: "Carried whole",
+      label,
       value: {
         text: count === 1 ? "{count} node: {types}" : "{count} nodes: {types}",
-        values: { count, types: keptTypes(kept).types.join(", ") },
+        values: { count, types: keptTypes(nodes).types.join(", ") },
       },
     },
   ]
+}
+
+/** The `Carried whole` fact: how many nodes the Markdown carries in markers and their types; none when it carries none. */
+export function carriedWholeFacts(kept: readonly DocNode[]): CallFact[] {
+  return nodesFacts("Carried whole", kept)
 }
 
 /** The `Image` fact of one local image: its file's name and size, as `a.png (42 bytes)`. */

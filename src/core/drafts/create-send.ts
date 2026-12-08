@@ -1,9 +1,7 @@
 import { isRecord } from "../describe"
-import { isToolError, ToolError, type ErrorDetails } from "../errors"
-import { fillImage } from "../images/fill"
+import { isToolError, type ErrorDetails, type ToolError } from "../errors"
 import { imageScope } from "../images/scope"
-import { stageImages, type StagedImage } from "../images/stage"
-import { uploadImage } from "../images/upload"
+import { stageImages } from "../images/stage"
 import { isPositiveInteger } from "../posts/shape"
 import { requireRuntime } from "../runtime"
 import type { SubstackCall } from "../substack/call"
@@ -18,13 +16,11 @@ import {
 } from "../substack/own-publication"
 import type { WriteEntry } from "../substack/outbox"
 import type { ToolContext } from "../tool"
-import type { LocalImage } from "../document/from-markdown"
 import { planCreate, type CreatePlan } from "./create-plan"
+import { uploadImages } from "./image-upload"
 import { shapeDraft } from "./shape"
+import { uncertainWrite } from "./uncertain-write"
 import { DRAFT_CREATE_ID, PRIVATE_DRAFT_NOTE, type DraftCreateInput, type DraftCreateOutput } from "./write-schemas"
-
-/** The ledger's name for the upload of one image, which changes nothing a reader could see by itself. */
-const UPLOAD_STEP = "upload_image"
 
 /** The ledger's name for the request that creates the draft, which is the write itself. */
 const CREATE_STEP = "create_draft"
@@ -55,10 +51,6 @@ function lookHint(look: Look): string {
       return "Hint only: the drafts could not be read afterwards."
   }
 }
-
-/** The message of an image whose upload may or may not have reached Substack's image store. */
-const IMAGE_UPLOAD_MESSAGE =
-  "An image may or may not have reached Substack's image store: its upload did not finish. Nothing was saved to a draft, so the call can be made again; `details.image` names the image."
 
 /** The drafts of a reply: a list, or an object whose `posts` is one. */
 function listedDrafts(reply: unknown): unknown[] | undefined {
@@ -97,50 +89,11 @@ async function lookForDraft(client: SubstackClient, own: OwnPublication, title: 
 
 /** The error of a draft that may have been created: what the client said, what the look showed, and what to do. */
 function uncertainDraft(error: ToolError, look: Look): ToolError {
-  const { reason, status } = error.details ?? {}
-  const details: ErrorDetails = {
-    ...(typeof reason === "string" && { reason }),
-    ...(typeof status === "number" && { status }),
-    step: CREATE_STEP,
-    look: look.outcome,
-    ...(look.outcome === "found" && { draft: look.draft }),
-  }
-  const message =
-    `${error.message} The draft may have been created. ${lookHint(look)} ` +
+  const found: ErrorDetails = { look: look.outcome, ...(look.outcome === "found" && { draft: look.draft }) }
+  const advice =
+    `The draft may have been created. ${lookHint(look)} ` +
     "Read the drafts with `substack_draft_read` `list`, and do not create this draft again before a person has looked."
-  return new ToolError("uncertain", message, { cause: error, details })
-}
-
-/**
- * An upload that failed as `uncertain` is no write that happened: nothing points at the image yet, so it is a
- * failure the call can be repeated after.
- */
-function imageUploadFailure(error: unknown, image: StagedImage): unknown {
-  if (!isToolError(error) || error.code !== "uncertain") return error
-  return new ToolError("upstream_error", IMAGE_UPLOAD_MESSAGE, {
-    cause: error,
-    details: { reason: "image_upload", image: image.named[0] ?? "" },
-  })
-}
-
-/** Uploads each staged image once and writes its address into every node that names it. */
-async function uploadImages(
-  client: SubstackClient,
-  entry: WriteEntry,
-  api: string,
-  staged: readonly StagedImage[],
-  localImages: readonly LocalImage[],
-): Promise<void> {
-  for (const image of staged) {
-    const url = await entry
-      .step(UPLOAD_STEP, { decisive: false }, () => uploadImage(client, api, image))
-      .catch((error: unknown) => {
-        throw imageUploadFailure(error, image)
-      })
-    for (const local of localImages) {
-      if (image.named.includes(local.path)) fillImage(local.image, image, url)
-    }
-  }
+  return uncertainWrite(error, CREATE_STEP, found, advice)
 }
 
 /**

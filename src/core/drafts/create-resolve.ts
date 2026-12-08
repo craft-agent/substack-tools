@@ -1,4 +1,3 @@
-import { canonicalJson } from "../document/canonical"
 import { imageScope } from "../images/scope"
 import { summarizeImages, type ImageSummary } from "../images/summarize"
 import type { SubstackCall } from "../substack/call"
@@ -11,6 +10,7 @@ import {
 import { ANY_TARGET } from "../targets"
 import type { ToolContext } from "../tool"
 import { planCreate } from "./create-plan"
+import { sharedWhileRunning } from "./in-flight"
 import type { DraftCreateInput } from "./write-schemas"
 
 /**
@@ -27,15 +27,8 @@ export type CreateResolution = {
   images: ImageSummary[]
 }
 
-/**
- * The resolutions being made, by the call they are for: the canonical JSON of its arguments and its working directory.
- * An entry point resolves the targets and the description of one call at the same time, each with its own copy of the
- * arguments, and each needs the publication, which costs one paced read of the account. A resolution that is still
- * running is shared, so the two make one read; it is removed as soon as it settles, whether it succeeds or fails, so a
- * later resolution of the same call (the entry point's check right before the run) reads again and sees what is true
- * then. The first caller's call and signal serve every caller that joins it.
- */
-const inFlight = new Map<string, Promise<CreateResolution>>()
+/** The resolutions being made, shared while they run (see `sharedWhileRunning`): each needs the publication, one paced read. */
+const shared = sharedWhileRunning<CreateResolution>()
 
 /** The profile read and the images of a call, with nothing shared. */
 async function resolveNow(args: DraftCreateInput, ctx: ToolContext, call: SubstackCall): Promise<CreateResolution> {
@@ -53,16 +46,7 @@ async function resolveNow(args: DraftCreateInput, ctx: ToolContext, call: Substa
  * overlaps it.
  */
 export function resolveCreate(args: DraftCreateInput, ctx: ToolContext, call: SubstackCall): Promise<CreateResolution> {
-  const key = canonicalJson({ args, cwd: ctx.cwd })
-  const running = inFlight.get(key)
-  if (running !== undefined) return running
-  const started = resolveNow(args, ctx, call)
-  inFlight.set(key, started)
-  const forget = (): void => {
-    if (inFlight.get(key) === started) inFlight.delete(key)
-  }
-  started.then(forget, forget)
-  return started
+  return shared(args, ctx, () => resolveNow(args, ctx, call))
 }
 
 /**
