@@ -128,9 +128,9 @@ describe("send and redirects", () => {
     test(`${status} is not followed`, async () => {
       const fake = await fakeClient(() => ({ status, headers: { location: "https://substack.com/b" } }))
       const error = await toolError(fake.client.send("POST", "https://substack.com/a", { a: 1 }))
-      expect(error).toMatchObject({ code: "upstream_error", details: { reason: "redirect" } })
+      expect(error).toMatchObject({ code: "uncertain", details: { reason: "redirect" } })
       expect(fake.server.requests).toHaveLength(1)
-      expect(fake.client.report().contacted).toBe(true)
+      expect(fake.client.report()).toMatchObject({ contacted: true, wrote: true })
     })
   }
 

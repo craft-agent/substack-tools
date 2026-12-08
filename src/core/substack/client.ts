@@ -2,7 +2,15 @@ import type { LookupFunction } from "node:net"
 import { ToolError } from "../errors"
 import { abortError } from "../exec"
 import type { Cookies } from "./cookies"
-import { failure, judgeReply, NO_SIGNED_IN_USER, refusedSession, where } from "./client-reply"
+import {
+  failure,
+  judgeReply,
+  NO_SIGNED_IN_USER,
+  refusedSession,
+  uncertain,
+  upstreamOrUncertain,
+  where,
+} from "./client-reply"
 import { isSubstackHost, pinnedLookup, resolvePublicHost, type Lookup, type Resolution } from "./hosts"
 import { maskError, maskText, maskValue } from "./mask"
 import {
@@ -81,6 +89,8 @@ export type SessionVerdict = { active: true } | { active: false; error: string }
 export type ClientReport = {
   /** Whether any request reached, or may have reached, a server. */
   contacted: boolean
+  /** Whether a request that changes something reached, or may have reached, a server. */
+  wrote: boolean
   session?: SessionVerdict
   /** Epoch ms until which Substack asked not to be called. */
   rateLimitedUntil?: number
@@ -103,7 +113,15 @@ export type SubstackClient = {
 /** `read` follows redirects, `write` is sent to Substack alone, `profile` is the session check. */
 type Mode = "read" | "write" | "profile"
 
-type Pending = { mode: Mode; method: string; url: URL; body?: string }
+/** What a request carries: the text and the content type it is sent with. */
+type Payload = { text: string; contentType: string }
+
+type Pending = {
+  mode: Mode
+  method: string
+  url: URL
+  payload?: Payload
+}
 
 /** What a request is sent with: the headers its session calls for, and the addresses a custom host is pinned to. */
 type Prepared = { headers: Record<string, string>; lookup?: LookupFunction }
@@ -149,10 +167,20 @@ function redirectTarget(location: string, from: URL): URL {
   }
 }
 
-function fromTransport(error: TransportError): ToolError {
+/** The failure the transport gives while the TLS handshake had not ended, before anything of the request left. */
+const NOTHING_SENT_FAILURE: TransportFailure = "unreachable"
+
+/** Whether the request of a failed exchange may have arrived: the connection was made and the failure is not `NOTHING_SENT_FAILURE`. */
+function mayHaveArrived(error: TransportError): boolean {
+  return error.contacted && error.kind !== NOTHING_SENT_FAILURE
+}
+
+/** The failure of a request that did not complete; a write that may have arrived may have been carried out. */
+function fromTransport(error: TransportError, write: boolean): ToolError {
   const reason = TRANSPORT_REASONS[error.kind]
-  return reason === undefined
-    ? new ToolError("internal_error", error.message)
+  if (reason === undefined) return new ToolError("internal_error", error.message)
+  return write && mayHaveArrived(error)
+    ? uncertain(reason, `${error.message}.`)
     : failure("upstream_error", reason, error.message)
 }
 
@@ -172,11 +200,15 @@ function isProfile(value: unknown): value is Profile {
  * redirects, each hop judged afresh; nothing else is redirected, and nothing
  * is retried. Substack's answers become `ToolError`s as `judgeReply` says; a
  * 401 or 403 is checked once against the profile before it is called a
- * refused session. Every result and error is masked of the cookies.
+ * refused session. A request that changes something (`send`)
+ * that may have arrived and has no answer to show for it (a redirect, a
+ * status outside 2xx that Substack did not refuse, a body that is not JSON,
+ * a failure after the connection was made) is `uncertain`, and the report's
+ * `wrote` says it was made. Every result and error is masked of the cookies.
  */
 export function createSubstackClient(options: SubstackClientOptions): SubstackClient {
   const { cookies, now, deadline, signal, connect, lookup } = options
-  const state: ClientReport = { contacted: false }
+  const state: ClientReport = { contacted: false, wrote: false }
   let profileCheck: Promise<Profile> | undefined
 
   async function prepare(url: URL, signedInOnly: boolean): Promise<Prepared | { refusal: Refusal }> {
@@ -221,33 +253,40 @@ export function createSubstackClient(options: SubstackClientOptions): SubstackCl
     }
   }
 
+  /** Notes that a request reached, or may have reached, a server; a write's is noted as a write too, when it may have `arrived`. */
+  function noteContact(pending: Pending, arrived = true): void {
+    state.contacted = true
+    if (pending.mode === "write" && arrived) state.wrote = true
+  }
+
   async function dispatch(pending: Pending, url: URL, prepared: Prepared): Promise<TransportResponse> {
     const left = timeLeft(url)
+    const { payload } = pending
     try {
       const response = await transportSend(
         {
           method: pending.method,
           url,
           headers:
-            pending.body === undefined ? prepared.headers : { ...prepared.headers, "content-type": JSON_CONTENT_TYPE },
+            payload === undefined ? prepared.headers : { ...prepared.headers, "content-type": payload.contentType },
           timeoutMs: Math.min(REQUEST_TIMEOUT_MS, left),
           maxBytes: MAX_REPLY_BYTES,
-          ...(pending.body !== undefined && { body: pending.body }),
+          ...(payload !== undefined && { body: payload.text }),
           ...(prepared.lookup && { lookup: prepared.lookup }),
           ...(signal && { signal }),
         },
         connect,
       )
-      state.contacted = true
+      noteContact(pending)
       return response
     } catch (error) {
       if (!(error instanceof TransportError)) {
         // A request cancelled on its way does not say how far it got, so it counts as one that may have arrived.
-        state.contacted = true
+        noteContact(pending)
         throw error
       }
-      state.contacted ||= error.contacted
-      throw fromTransport(error)
+      if (error.contacted) noteContact(pending, mayHaveArrived(error))
+      throw fromTransport(error, pending.mode === "write")
     }
   }
 
@@ -264,7 +303,11 @@ export function createSubstackClient(options: SubstackClientOptions): SubstackCl
       const location = response.headers.location
       if (!REDIRECT_STATUSES.has(response.status) || !location) return { response, url }
       if (pending.mode !== "read") {
-        throw failure("upstream_error", "redirect", `${where(url)} answered with a redirect, which is not followed.`)
+        throw upstreamOrUncertain(
+          pending.mode === "write",
+          "redirect",
+          `${where(url)} answered with a redirect, which is not followed.`,
+        )
       }
       if (hop === MAX_REDIRECTS) {
         throw failure("upstream_error", "too_many_redirects", `${where(url)} was redirected too many times.`)
@@ -312,12 +355,14 @@ export function createSubstackClient(options: SubstackClientOptions): SubstackCl
     get: (url) => masked(() => run({ mode: "read", method: "GET", url: parseUrl(url) })),
     send: (method, url, json) =>
       masked(() => {
-        const body = json === undefined ? undefined : JSON.stringify(json)
-        return run({ mode: "write", method, url: parseUrl(url), ...(body !== undefined && { body }) })
+        const text = json === undefined ? undefined : JSON.stringify(json)
+        const payload = text === undefined ? undefined : { text, contentType: JSON_CONTENT_TYPE }
+        return run({ mode: "write", method, url: parseUrl(url), ...(payload && { payload }) })
       }),
     profile: () => masked(fetchProfile),
     report: () => ({
       contacted: state.contacted,
+      wrote: state.wrote,
       ...(state.session && {
         session: state.session.active
           ? state.session

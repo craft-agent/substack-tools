@@ -31,7 +31,7 @@ export function fakeCall(answer: (url: URL) => unknown, account = "default"): Fa
       requests.push(PROFILE_URL)
       return (await answer(new URL(PROFILE_URL))) as Profile
     },
-    report: () => ({ contacted: true }),
+    report: () => ({ contacted: true, wrote: false }),
   }
   const call: SubstackCall = async (options, run) => {
     calls.push(options)

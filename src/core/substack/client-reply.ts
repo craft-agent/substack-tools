@@ -1,6 +1,9 @@
 import { ToolError, type ErrorCode, type ErrorDetails } from "../errors"
 import type { TransportResponse } from "./transport"
 
+/** What a write's `uncertain` says besides what happened: the request may have done its work. */
+const MAY_HAVE_BEEN_CARRIED_OUT = "The request may have been carried out."
+
 /** What `Retry-After` is raised to when it asks for less, in seconds. */
 const RATE_LIMIT_MIN_SECONDS = 60
 
@@ -18,6 +21,10 @@ const WHOLE_SECONDS = /^\d+$/
 const TOO_MANY_REQUESTS = 429
 
 const NOT_FOUND = 404
+
+/** The first and last 4xx status: Substack refusing the request, so a write answered so changed nothing. */
+const CLIENT_ERROR_MIN = 400
+const CLIENT_ERROR_MAX = 499
 
 /** The statuses that say the session was not accepted, or that the account may not see the thing. */
 const REFUSED_STATUSES: ReadonlySet<number> = new Set([401, 403])
@@ -51,6 +58,25 @@ export function failure(code: ErrorCode, reason: string, message: string, extra:
   return new ToolError(code, message, { details: { reason, ...extra } })
 }
 
+/**
+ * A write that may have been carried out: `uncertain`, with `details.reason`
+ * and any fields in `extra`. The message is `what` happened (it names the
+ * request's host and path) and that the request may have been carried out.
+ */
+export function uncertain(reason: string, what: string, extra: ErrorDetails = {}): ToolError {
+  return failure("uncertain", reason, `${what} ${MAY_HAVE_BEEN_CARRIED_OUT}`, extra)
+}
+
+/** `uncertain` when the request `mayHaveBeenCarriedOut`, otherwise `upstream_error`; the same reason and message either way. */
+export function upstreamOrUncertain(
+  mayHaveBeenCarriedOut: boolean,
+  reason: string,
+  message: string,
+  extra: ErrorDetails = {},
+): ToolError {
+  return mayHaveBeenCarriedOut ? uncertain(reason, message, extra) : failure("upstream_error", reason, message, extra)
+}
+
 /** The session was not accepted: `unauthenticated`, `details.reason` `refused`. */
 export function refusedSession(): ToolError {
   return failure("unauthenticated", "refused", "Substack did not accept the session cookies; sign in again.")
@@ -80,9 +106,13 @@ function failed(error: ToolError, rateLimitedUntil?: number): Judgement {
  * matches: a rate limit (`rateLimitedUntil` counts from `now`, epoch ms), a
  * bot-protection challenge, a refusal (401 or 403, left to the caller),
  * `not_found`, any other status outside 2xx, and a body that is not JSON.
- * With `emptyIsNull` a 2xx with no body at all is `null`.
+ * `write` is true for a request that changes something. For it, a 2xx with
+ * no body at all is `null`. What leaves open whether it was carried out is
+ * `uncertain` instead of `upstream_error`: a status outside 2xx that is not
+ * a 4xx (a 4xx is Substack refusing the request), and a 2xx body that is not
+ * JSON.
  */
-export function judgeReply(response: TransportResponse, url: URL, now: number, emptyIsNull: boolean): Judgement {
+export function judgeReply(response: TransportResponse, url: URL, now: number, write: boolean): Judgement {
   const { status } = response
   const at = where(url)
   if (status === TOO_MANY_REQUESTS) {
@@ -101,12 +131,13 @@ export function judgeReply(response: TransportResponse, url: URL, now: number, e
   }
   if (status === NOT_FOUND) return failed(new ToolError("not_found", `${at} was not found.`))
   if (status < 200 || status >= 300) {
-    return failed(failure("upstream_error", "status", `${at} answered with status ${status}.`, { status }))
+    const refused = status >= CLIENT_ERROR_MIN && status <= CLIENT_ERROR_MAX
+    return failed(upstreamOrUncertain(write && !refused, "status", `${at} answered with status ${status}.`, { status }))
   }
-  if (emptyIsNull && response.body.length === 0) return { kind: "ok", value: null }
+  if (write && response.body.length === 0) return { kind: "ok", value: null }
   try {
     return { kind: "ok", value: JSON.parse(response.body.toString("utf8")) }
   } catch {
-    return failed(failure("upstream_error", "not_json", `${at} did not answer with JSON.`))
+    return failed(upstreamOrUncertain(write, "not_json", `${at} did not answer with JSON.`))
   }
 }
