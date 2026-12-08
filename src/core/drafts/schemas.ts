@@ -18,7 +18,7 @@ export const MAX_KEPT_TYPES = 50
 export const MAX_PUBLICATION_LENGTH = 300
 
 /** The longest `draft` the schema takes, in characters. */
-const MAX_DRAFT_LENGTH = 20
+export const MAX_DRAFT_LENGTH = 20
 
 const LIST = "Method `list`: "
 const VIEW = "Method `view`: "
