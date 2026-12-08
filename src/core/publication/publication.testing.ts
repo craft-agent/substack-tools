@@ -1,7 +1,4 @@
 import { archiveItem } from "../posts/posts.testing"
-import { fakeCall, type FakeCall } from "../substack/call.testing"
-import { PROFILE_URL } from "../substack/client"
-import { ownProfile } from "../substack/own-publication.testing"
 import { publicationReadInput, type PublicationReadInput } from "./schemas"
 
 /** Fixtures the publication read tests share: replies shaped like Substack's, with made-up content. */
@@ -64,16 +61,4 @@ export function summaryReply(parts: Record<string, unknown> = {}): Record<string
     isBestseller: false,
     ...parts,
   }
-}
-
-/**
- * A fake call whose client answers the profile with `profile` (an admin of
- * `ann` by default) and every other read with `answer(url)`.
- */
-export function publicationCall(
-  answer: (url: URL) => unknown,
-  profile: unknown = ownProfile(),
-  account?: string,
-): FakeCall {
-  return fakeCall((url) => (String(url) === PROFILE_URL ? profile : answer(url)), account)
 }

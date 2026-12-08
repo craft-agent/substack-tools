@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test"
 import { encodeCursor, type CursorScope } from "../substack/cursor"
 import { toolError } from "../substack/client.testing"
 import { MAX_OFFSET } from "../substack/offset"
-import { membership, profileWith } from "../substack/own-publication.testing"
-import { pageUrl, publicationCall, publishedArgs, publishedItem, publishedReply } from "./publication.testing"
+import { membership, ownCall, profileWith } from "../substack/own-publication.testing"
+import { pageUrl, publishedArgs, publishedItem, publishedReply } from "./publication.testing"
 import { readPublished } from "./published"
 
 /** The scope of the cursors `published` gives for the publication `ann`. */
@@ -23,7 +23,7 @@ function offsets(requests: string[]): number[] {
 
 /** The first cursor of a page that goes on: `ann`'s, or that of the publication `parts` name. */
 async function firstCursor(parts: Record<string, unknown> = {}): Promise<string> {
-  const call = publicationCall(() => publishedReply(items(2), { total: 50 }))
+  const call = ownCall(() => publishedReply(items(2), { total: 50 }))
   const { cursor } = await readPublished(publishedArgs({ limit: 2, ...parts }), call)
   if (cursor === null) throw new Error("expected a cursor")
   return cursor
@@ -32,13 +32,13 @@ async function firstCursor(parts: Record<string, unknown> = {}): Promise<string>
 describe("readPublished's pages", () => {
   test("a continued page asks from the offset in the cursor", async () => {
     const cursor = await firstCursor()
-    const call = publicationCall(() => publishedReply(items(2, 8), { total: 50, offset: 2 }))
+    const call = ownCall(() => publishedReply(items(2, 8), { total: 50, offset: 2 }))
     await readPublished(publishedArgs({ limit: 2, cursor }), call)
     expect(call.requests[1]).toBe(pageUrl(2, 2))
   })
 
   test("follows the pages to the end: a short page ends them", async () => {
-    const call = publicationCall((url) => {
+    const call = ownCall((url) => {
       const offset = Number(url.searchParams.get("offset"))
       return publishedReply(items(offset === 4 ? 1 : 2, 5 - offset), { total: 99 })
     })
@@ -55,7 +55,7 @@ describe("readPublished's pages", () => {
   })
 
   test("reaching the total ends the pages even on a full page", async () => {
-    const call = publicationCall(() => publishedReply(items(2), { total: 4 }))
+    const call = ownCall(() => publishedReply(items(2), { total: 4 }))
     const first = await readPublished(publishedArgs({ limit: 2 }), call)
     expect(first.cursor).not.toBeNull()
     const last = await readPublished(publishedArgs({ limit: 2, cursor: first.cursor! }), call)
@@ -66,35 +66,35 @@ describe("readPublished's pages", () => {
   test("a total that is not given leaves a full page to continue and a short one to end", async () => {
     const full = await readPublished(
       publishedArgs({ limit: 2 }),
-      publicationCall(() => publishedReply(items(2), { total: undefined })),
+      ownCall(() => publishedReply(items(2), { total: undefined })),
     )
     expect(full).toMatchObject({ total: null })
     expect(full.cursor).not.toBeNull()
     const short = await readPublished(
       publishedArgs({ limit: 2 }),
-      publicationCall(() => publishedReply(items(1), { total: null })),
+      ownCall(() => publishedReply(items(1), { total: null })),
     )
     expect(short.cursor).toBeNull()
   })
 
   test("a page of no posts ends the pages even when the total says more", async () => {
-    const call = publicationCall(() => publishedReply([], { total: 10 }))
+    const call = ownCall(() => publishedReply([], { total: 10 }))
     expect((await readPublished(publishedArgs({ limit: 2 }), call)).cursor).toBeNull()
   })
 
   test("a capped total is a floor: reaching it does not end the pages, a short page does", async () => {
-    const full = publicationCall(() => publishedReply(items(2), { total: 2, isCapped: true }))
+    const full = ownCall(() => publishedReply(items(2), { total: 2, isCapped: true }))
     const page = await readPublished(publishedArgs({ limit: 2 }), full)
     expect(page.total_capped).toBe(true)
     expect(page.cursor).not.toBeNull()
-    const short = publicationCall(() => publishedReply(items(1), { total: 2, isCapped: true }))
+    const short = ownCall(() => publishedReply(items(1), { total: 2, isCapped: true }))
     expect((await readPublished(publishedArgs({ limit: 2 }), short)).cursor).toBeNull()
   })
 
   test("the offset cap ends the pages", async () => {
     const asked = async (offset: number) => {
       const cursor = encodeCursor(ANN, String(offset))
-      const call = publicationCall(() => publishedReply(items(20), { total: null }))
+      const call = ownCall(() => publishedReply(items(20), { total: null }))
       return (await readPublished(publishedArgs({ cursor, publication: "ann" }), call)).cursor
     }
     expect(await asked(MAX_OFFSET - 20 - 20)).not.toBeNull()
@@ -105,16 +105,16 @@ describe("readPublished's pages", () => {
 
   test("accepts the cursor with another limit and the publication written another way", async () => {
     const cursor = await firstCursor({ publication: "ann" })
-    const call = publicationCall(() => publishedReply([]))
+    const call = ownCall(() => publishedReply([]))
     await readPublished(publishedArgs({ cursor, limit: 3, publication: "https://ann.substack.com/archive" }), call)
     expect(call.requests[1]).toBe(pageUrl(2, 3))
   })
 
   test("a cursor of a named publication continues that one", async () => {
     const profile = profileWith([membership(1, { is_primary: true }), membership(2)])
-    const call = publicationCall(() => publishedReply(items(2), { total: 50 }), profile)
+    const call = ownCall(() => publishedReply(items(2), { total: 50 }), profile)
     const { cursor } = await readPublished(publishedArgs({ limit: 2, publication: "letter2" }), call)
-    const next = publicationCall(() => publishedReply([]), profile)
+    const next = ownCall(() => publishedReply([]), profile)
     await readPublished(publishedArgs({ cursor: cursor!, publication: "letter2.substack.com" }), next)
     expect(next.requests[1]).toStartWith("https://letter2.substack.com/api/v1/post_management/published?offset=2")
   })
@@ -127,7 +127,7 @@ describe("readPublished refuses a cursor before any request", () => {
     ["of a named publication used without it", {}, { publication: "ann" }],
   ])("%s", async (_name, used, made) => {
     const cursor = await firstCursor(made)
-    const call = publicationCall(() => publishedReply([]))
+    const call = ownCall(() => publishedReply([]))
     const error = await toolError(readPublished(publishedArgs({ cursor, ...used }), call))
     expect(error.code).toBe("invalid_argument")
     expect(error.message).not.toContain("secret")
@@ -150,7 +150,7 @@ describe("readPublished refuses a cursor before any request", () => {
     ],
     ["of an offset that is not a number", encodeCursor({ read: "published", args: { publication: null } }, "abc")],
   ])("%s", async (_name, cursor) => {
-    const call = publicationCall(() => publishedReply([]))
+    const call = ownCall(() => publishedReply([]))
     const error = await toolError(readPublished(publishedArgs({ cursor }), call))
     expect(error.code).toBe("invalid_argument")
     expect(error.message).not.toContain("secret-nonsense")

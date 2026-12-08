@@ -4,22 +4,15 @@ import { fakeCall } from "../substack/call.testing"
 import { PROFILE_URL } from "../substack/client"
 import { UNTRUSTED_NOTE } from "../substack/clip"
 import { toolError } from "../substack/client.testing"
-import { membership, ownMembership, ownProfile, profileWith } from "../substack/own-publication.testing"
+import { membership, ownCall, ownMembership, ownProfile, profileWith } from "../substack/own-publication.testing"
 import { archiveItem } from "../posts/posts.testing"
-import {
-  FIRST_PAGE,
-  pageUrl,
-  publicationCall,
-  publishedArgs,
-  publishedItem,
-  publishedReply,
-} from "./publication.testing"
+import { FIRST_PAGE, pageUrl, publishedArgs, publishedItem, publishedReply } from "./publication.testing"
 import { readPublished } from "./published"
 import { publicationReadInput, publicationReadOutput } from "./schemas"
 
 describe("readPublished", () => {
   test("asks the profile, then the first page newest first, as one read", async () => {
-    const call = publicationCall(() => publishedReply([publishedItem(3), publishedItem(2)]))
+    const call = ownCall(() => publishedReply([publishedItem(3), publishedItem(2)]))
     const result = await readPublished(publishedArgs(), call)
     expect(call.requests).toEqual([PROFILE_URL, FIRST_PAGE])
     expect(call.calls).toEqual([{ account: undefined, kind: "read" }])
@@ -37,14 +30,14 @@ describe("readPublished", () => {
 
   test("a custom domain changes the host that is named, never the host that is asked", async () => {
     const profile = profileWith([ownMembership({}, { custom_domain: "www.ann.example" })])
-    const call = publicationCall(() => publishedReply([publishedItem(1)]), profile)
+    const call = ownCall(() => publishedReply([publishedItem(1)]), profile)
     const result = await readPublished(publishedArgs(), call)
     expect(call.requests).toEqual([PROFILE_URL, FIRST_PAGE])
     expect(result.publication.host).toBe("www.ann.example")
   })
 
   test("a post carries what an archive item does, with its numbers", async () => {
-    const call = publicationCall(() => publishedReply([publishedItem(3)]))
+    const call = ownCall(() => publishedReply([publishedItem(3)]))
     const [post] = (await readPublished(publishedArgs(), call)).posts
     expect(post).toEqual({
       id: 3,
@@ -64,7 +57,7 @@ describe("readPublished", () => {
   })
 
   test("a post without numbers has an empty stats, and a long title is clipped as in the archive", async () => {
-    const call = publicationCall(() => publishedReply([archiveItem(1, { title: "t".repeat(400) })]))
+    const call = ownCall(() => publishedReply([archiveItem(1, { title: "t".repeat(400) })]))
     const [post] = (await readPublished(publishedArgs(), call)).posts
     expect(post!.stats).toEqual({})
     expect(post!.clipped).toEqual(["title"])
@@ -73,13 +66,13 @@ describe("readPublished", () => {
   test("a page with no posts is empty and has no cursor", async () => {
     const result = await readPublished(
       publishedArgs(),
-      publicationCall(() => publishedReply([])),
+      ownCall(() => publishedReply([])),
     )
     expect(result).toMatchObject({ posts: [], total: 0, cursor: null })
   })
 
   test("passes the account to the call and returns the label that was used", async () => {
-    const call = publicationCall(() => publishedReply([]), ownProfile(), "work")
+    const call = ownCall(() => publishedReply([]), ownProfile(), "work")
     const result = await readPublished(publishedArgs({ account: "work" }), call)
     expect(call.calls).toEqual([{ account: "work", kind: "read" }])
     expect(result.account).toBe("work")
@@ -89,17 +82,14 @@ describe("readPublished", () => {
     const profile = profileWith([membership(1), membership(2, { is_primary: true })], {
       primaryPublication: { id: 2 },
     })
-    const call = publicationCall(() => publishedReply([]), profile)
+    const call = ownCall(() => publishedReply([]), profile)
     const result = await readPublished(publishedArgs(), call)
     expect(call.requests[1]).toStartWith("https://letter2.substack.com/api/v1/post_management/published?")
     expect(result.publication).toEqual({ name: "Letter 2", host: "letter2.substack.com", role: "admin" })
   })
 
   test("the result parses with the output schema", async () => {
-    const call = publicationCall(
-      () => publishedReply([publishedItem(3), publishedItem(2)], { total: 40 }),
-      ownProfile(),
-    )
+    const call = ownCall(() => publishedReply([publishedItem(3), publishedItem(2)], { total: 40 }), ownProfile())
     const result = await readPublished(publishedArgs({ limit: 2 }), call)
     expect(result.cursor).not.toBeNull()
     expect(publicationReadOutput.safeParse(result).success).toBe(true)
@@ -108,7 +98,7 @@ describe("readPublished", () => {
 
 describe("readPublished's limit", () => {
   test("asks for 20 posts by default and for the limit that is given", async () => {
-    const call = publicationCall(() => publishedReply([]))
+    const call = ownCall(() => publishedReply([]))
     await readPublished(publishedArgs(), call)
     await readPublished(publishedArgs({ limit: 7 }), call)
     await readPublished(publishedArgs({ limit: 50 }), call)
@@ -132,7 +122,7 @@ describe("readPublished's total", () => {
     ["text", "57", null],
     ["null", null, null],
   ])("is %s", async (_name, total, expected) => {
-    const call = publicationCall(() => publishedReply([publishedItem(1)], { total }))
+    const call = ownCall(() => publishedReply([publishedItem(1)], { total }))
     expect((await readPublished(publishedArgs(), call)).total).toBe(expected as number | null)
   })
 
@@ -144,7 +134,7 @@ describe("readPublished's total", () => {
     ["a number", 1, null],
     ["null", null, null],
   ])("total_capped is %s", async (_name, isCapped, expected) => {
-    const call = publicationCall(() => publishedReply([publishedItem(1)], { isCapped }))
+    const call = ownCall(() => publishedReply([publishedItem(1)], { isCapped }))
     expect((await readPublished(publishedArgs(), call)).total_capped).toBe(expected as boolean | null)
   })
 })
@@ -161,7 +151,7 @@ describe("readPublished's failures", () => {
     ["with a post whose id is 0", { posts: [{ id: 0 }] }],
     ["with a post whose id is text", { posts: [{ id: "4" }] }],
   ])("a reply %s is an upstream_error naming the publication", async (_name, reply) => {
-    const call = publicationCall(() => reply)
+    const call = ownCall(() => reply)
     const error = await toolError(readPublished(publishedArgs(), call))
     expect(error.code).toBe("upstream_error")
     expect(error.details).toEqual({ reason: "unexpected_reply" })
@@ -171,7 +161,7 @@ describe("readPublished's failures", () => {
 
   test("a ToolError of the page passes through, after the profile", async () => {
     const failure = new ToolError("rate_limited", "wait", { details: { retry_at: "2026-12-08T00:00:00.000Z" } })
-    const call = publicationCall(() => {
+    const call = ownCall(() => {
       throw failure
     })
     expect(await toolError(readPublished(publishedArgs(), call))).toBe(failure)

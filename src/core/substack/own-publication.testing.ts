@@ -1,4 +1,5 @@
 import { fakeCall, type FakeCall } from "./call.testing"
+import { PROFILE_URL } from "./client"
 import { ownPublication, type OwnPublication } from "./own-publication"
 
 /** Fixtures the own-publication tests share: a profile shaped as Substack's, with made-up content. */
@@ -63,6 +64,14 @@ export function profileWith(memberships: unknown[], parts: Record<string, unknow
 /** The profile of a user who is admin of one publication, `OWN_PUBLICATION`, which is primary. */
 export function ownProfile(parts: Record<string, unknown> = {}): Record<string, unknown> {
   return profileWith([ownMembership()], parts)
+}
+
+/**
+ * A fake call whose client answers the profile with `profile` (an admin of
+ * `OWN_PUBLICATION` by default) and every other read with `answer(url)`.
+ */
+export function ownCall(answer: (url: URL) => unknown, profile: unknown = ownProfile(), account?: string): FakeCall {
+  return fakeCall((url) => (String(url) === PROFILE_URL ? profile : answer(url)), account)
 }
 
 /** What `ownPublication` makes of `profile` for `named`, with the fake call it ran in. */

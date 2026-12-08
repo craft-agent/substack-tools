@@ -36,7 +36,7 @@ export const publicationReadInput = z.strictObject({
 })
 
 /** The publication a result is about. */
-const publicationSchema = z
+export const publicationSchema = z
   .object({
     name: z.string().nullable().describe("The publication's name, null when Substack gives none."),
     host: z.string().describe("Its public host: its own domain when it has one, else `name.substack.com`."),

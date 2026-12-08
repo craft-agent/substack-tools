@@ -4,8 +4,8 @@ import { fakeCall } from "../substack/call.testing"
 import { PROFILE_URL } from "../substack/client"
 import { UNTRUSTED_NOTE } from "../substack/clip"
 import { toolError } from "../substack/client.testing"
-import { ownMembership, ownProfile, profileWith } from "../substack/own-publication.testing"
-import { publicationCall, statsArgs, SUMMARY, summaryReply } from "./publication.testing"
+import { ownCall, ownMembership, ownProfile, profileWith } from "../substack/own-publication.testing"
+import { statsArgs, SUMMARY, summaryReply } from "./publication.testing"
 import { publicationReadOutput } from "./schemas"
 import { readStats } from "./stats"
 
@@ -24,7 +24,7 @@ const NUMBERS = [
 
 describe("readStats", () => {
   test("asks the profile, then the summary, as one read", async () => {
-    const call = publicationCall(() => summaryReply())
+    const call = ownCall(() => summaryReply())
     const result = await readStats(statsArgs(), call)
     expect(call.requests).toEqual([PROFILE_URL, SUMMARY])
     expect(call.calls).toEqual([{ account: undefined, kind: "read" }])
@@ -51,14 +51,14 @@ describe("readStats", () => {
 
   test("a custom domain does not change the host that is asked", async () => {
     const profile = profileWith([ownMembership({}, { custom_domain: "www.ann.example" })])
-    const call = publicationCall(() => summaryReply(), profile)
+    const call = ownCall(() => summaryReply(), profile)
     const result = await readStats(statsArgs(), call)
     expect(call.requests).toEqual([PROFILE_URL, SUMMARY])
     expect(result.publication.host).toBe("www.ann.example")
   })
 
   test("passes the account to the call and returns the label that was used", async () => {
-    const call = publicationCall(() => summaryReply(), ownProfile(), "work")
+    const call = ownCall(() => summaryReply(), ownProfile(), "work")
     const result = await readStats(statsArgs({ account: "work" }), call)
     expect(call.calls).toEqual([{ account: "work", kind: "read" }])
     expect(result.account).toBe("work")
@@ -67,7 +67,7 @@ describe("readStats", () => {
   test("the result parses with the output schema", async () => {
     const result = await readStats(
       statsArgs(),
-      publicationCall(() => summaryReply()),
+      ownCall(() => summaryReply()),
     )
     expect(publicationReadOutput.safeParse(result).success).toBe(true)
   })
@@ -76,7 +76,7 @@ describe("readStats", () => {
     const reply = summaryReply({ publication_launch_checklist: { subscribers: 9 }, extra: 1 })
     const { stats } = await readStats(
       statsArgs(),
-      publicationCall(() => reply),
+      ownCall(() => reply),
     )
     expect(stats.subscribers).toBe(1234)
     expect(Object.keys(stats)).toHaveLength(11)
@@ -87,7 +87,7 @@ describe("readStats's fields", () => {
   test.each(NUMBERS)("%s comes from %s", async (name, key, value) => {
     const { stats } = await readStats(
       statsArgs(),
-      publicationCall(() => summaryReply({ [key]: value })),
+      ownCall(() => summaryReply({ [key]: value })),
     )
     expect(stats[name]).toBe(value)
   })
@@ -96,7 +96,7 @@ describe("readStats's fields", () => {
     for (const other of [undefined, null, "12", true, {}, []]) {
       const { stats } = await readStats(
         statsArgs(),
-        publicationCall(() => summaryReply({ [key]: other })),
+        ownCall(() => summaryReply({ [key]: other })),
       )
       expect(stats[name]).toBeNull()
     }
@@ -105,7 +105,7 @@ describe("readStats's fields", () => {
   test("a number of zero is a number, not a missing one", async () => {
     const { stats } = await readStats(
       statsArgs(),
-      publicationCall(() => summaryReply({ subscribers: 0 })),
+      ownCall(() => summaryReply({ subscribers: 0 })),
     )
     expect(stats.subscribers).toBe(0)
   })
@@ -123,7 +123,7 @@ describe("readStats's fields", () => {
   ])("pledge_currency %p is %p", async (value, expected) => {
     const { stats } = await readStats(
       statsArgs(),
-      publicationCall(() => summaryReply({ pledgeCurrency: value })),
+      ownCall(() => summaryReply({ pledgeCurrency: value })),
     )
     expect(stats.pledge_currency).toBe(expected)
   })
@@ -138,7 +138,7 @@ describe("readStats's fields", () => {
   ])("bestseller %p is %p", async (value, expected) => {
     const { stats } = await readStats(
       statsArgs(),
-      publicationCall(() => summaryReply({ isBestseller: value })),
+      ownCall(() => summaryReply({ isBestseller: value })),
     )
     expect(stats.bestseller).toBe(expected)
   })
@@ -146,7 +146,7 @@ describe("readStats's fields", () => {
   test("a reply with no keys gives eleven nulls", async () => {
     const { stats } = await readStats(
       statsArgs(),
-      publicationCall(() => ({})),
+      ownCall(() => ({})),
     )
     expect(Object.values(stats)).toHaveLength(11)
     expect(Object.values(stats).every((value) => value === null)).toBe(true)
@@ -160,7 +160,7 @@ describe("readStats's failures", () => {
     ["a number", 5],
     ["a list", []],
   ])("a reply that is %s is an upstream_error naming the publication", async (_name, reply) => {
-    const call = publicationCall(() => reply)
+    const call = ownCall(() => reply)
     const error = await toolError(readStats(statsArgs(), call))
     expect(error.code).toBe("upstream_error")
     expect(error.details).toEqual({ reason: "unexpected_reply" })
@@ -171,7 +171,7 @@ describe("readStats's failures", () => {
   test.each([{ limit: 5 }, { cursor: "x" }])(
     "refuses %o, which `stats` does not take, before any request",
     async (parts) => {
-      const call = publicationCall(() => summaryReply())
+      const call = ownCall(() => summaryReply())
       const error = await toolError(readStats(statsArgs(parts), call))
       expect(error.code).toBe("invalid_argument")
       expect(error.message).toContain("is not an argument of `stats`")
@@ -182,7 +182,7 @@ describe("readStats's failures", () => {
 
   test("a ToolError of the summary passes through, after the profile", async () => {
     const failure = new ToolError("not_found", "gone")
-    const call = publicationCall(() => {
+    const call = ownCall(() => {
       throw failure
     })
     expect(await toolError(readStats(statsArgs(), call))).toBe(failure)

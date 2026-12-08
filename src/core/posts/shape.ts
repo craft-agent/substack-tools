@@ -16,7 +16,7 @@ export const MAX_NAME = 100
 export const MAX_AUTHORS = 10
 
 /** The most code points of an audience or a type a result keeps. */
-const MAX_LABEL = 40
+export const MAX_LABEL = 40
 
 /** The longest link a result keeps, in characters. */
 const MAX_URL_LENGTH = 2000
@@ -76,7 +76,8 @@ function link(value: unknown): string | null {
   }
 }
 
-function isoDate(value: unknown): string | null {
+/** `value` as ISO 8601 in UTC when it is text that parses as a date, else null. */
+export function isoDate(value: unknown): string | null {
   if (typeof value !== "string") return null
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? null : date.toISOString()
