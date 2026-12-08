@@ -1,22 +1,20 @@
 import { isRecord } from "../describe"
-import { parseDocument, type DocNode } from "../document/node"
+import type { DocNode } from "../document/node"
 import { documentToMarkdown, joinBlocks } from "../document/to-markdown"
-import { ToolError } from "../errors"
 import { isPositiveInteger, MAX_LABEL } from "../posts/shape"
 import type { SubstackCall } from "../substack/call"
 import { failure } from "../substack/client-reply"
 import { clipLine, UNTRUSTED_NOTE } from "../substack/clip"
 import { namedPublication, ownPublication, publicationSummary } from "../substack/own-publication"
 import { refuseForeignArguments, requireArgument } from "./arguments"
+import { bodyOf } from "./draft-body"
 import { draftId } from "./draft-id"
+import { draftRevision } from "./revision"
 import { MAX_KEPT_TYPES, type DraftReadInput, type ViewOutput } from "./schemas"
 import { shapeDraft } from "./shape"
 
 /** The most code points of Markdown a result keeps, counted as `clipCodePoints` counts: a body over it is cut at the end of a block. */
 export const MAX_DRAFT_MARKDOWN = 40_000
-
-/** What an empty body is read as. */
-const EMPTY_DOCUMENT: DocNode = { type: "doc" }
 
 /** The Markdown of a body as a result keeps it, and how many blocks were left out. */
 type Cut = { markdown: string; omitted: number }
@@ -24,31 +22,6 @@ type Cut = { markdown: string; omitted: number }
 /** The number of code points in `text`. */
 function codePoints(text: string): number {
   return Array.from(text).length
-}
-
-/** The error of a body that is no document: nothing of it is echoed. */
-function unreadableBody(): ToolError {
-  return new ToolError("upstream_error", "The draft's body is not a document this tool can read.", {
-    details: { reason: "unexpected_document" },
-  })
-}
-
-/**
- * The document of a draft's `draft_body`: an empty one for a body that is
- * absent, null or blank text, the parsed JSON of other text, and an object as
- * it is. Whether it is a document is for `parseDocument`.
- */
-function bodyOf(raw: unknown): DocNode {
-  if (raw === undefined || raw === null) return EMPTY_DOCUMENT
-  if (typeof raw !== "string") return parseDocument(raw)
-  if (raw.trim() === "") return EMPTY_DOCUMENT
-  let value: unknown
-  try {
-    value = JSON.parse(raw)
-  } catch {
-    throw unreadableBody()
-  }
-  return parseDocument(value)
 }
 
 /**
@@ -102,6 +75,7 @@ export async function readDraft(args: DraftReadInput, call: SubstackCall): Promi
     account,
     publication: publicationSummary(own),
     info: shapeDraft(reply, own),
+    revision: draftRevision(reply),
     markdown: body.markdown,
     omitted_blocks: body.omitted,
     kept: converted.kept.length,
