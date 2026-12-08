@@ -1,14 +1,12 @@
 import { isFiniteNumber, isRecord } from "../describe"
-import { ToolError } from "../errors"
+import type { ToolError } from "../errors"
 import type { SubstackCall } from "../substack/call"
 import { failure } from "../substack/client-reply"
 import { clipLine, UNTRUSTED_NOTE } from "../substack/clip"
 import { namedPublication, ownPublication, publicationSummary } from "../substack/own-publication"
 import { refuseForeignArguments, requireArgument } from "./arguments"
+import { draftId } from "./draft-id"
 import type { Check, DraftReadInput, PrepublishOutput } from "./schemas"
-
-/** What a draft's id is written as: digits, few enough to be a safe integer. */
-const DRAFT_ID = /^[0-9]{1,15}$/
 
 /** The most checks of each list a result keeps. */
 const MAX_CHECKS = 50
@@ -30,14 +28,6 @@ const IDENTIFIER_KEY = "identifier"
 
 /** One list of checks as a result keeps it, and whether it was cut. */
 type Checks = { checks: Check[]; cut: boolean }
-
-/** The id `draft` names, as a number: `invalid_argument` (never echoing it) unless it is digits and above zero. */
-function draftId(draft: string): number {
-  const text = draft.trim()
-  const id = DRAFT_ID.test(text) ? Number(text) : 0
-  if (id < 1) throw new ToolError("invalid_argument", "`draft` must be a draft's id: digits, greater than zero.")
-  return id
-}
 
 function unexpectedReply(): ToolError {
   return failure("upstream_error", "unexpected_reply", "The checks of the draft did not come back as an object.")
