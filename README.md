@@ -79,7 +79,7 @@ Each toolset comes with a skill that tells an agent how to use its tools.
   where no person can answer.
 
 The Substack toolsets are being built: `account`, `posts`, `inbox`, `publication` and `drafts` are in place,
-`publishing` so far creates a draft, the others follow, and none is released yet. Reads and writes are separate toolsets, so a
+`publishing` so far creates and updates a draft, the others follow, and none is released yet. Reads and writes are separate toolsets, so a
 caller can be given exactly what it should reach, and `read_only` leaves no
 write tool and no write skill:
 
