@@ -70,7 +70,7 @@ function cutBlocks(markdown: string, blocks: readonly string[]): Cut {
 }
 
 /** The types of the nodes carried in markers, each on one line and cut, at most `MAX_KEPT_TYPES`, and whether any was cut. */
-function keptTypes(kept: readonly DocNode[]): { types: string[]; cut: boolean } {
+export function keptTypes(kept: readonly DocNode[]): { types: string[]; cut: boolean } {
   const clipped = kept.slice(0, MAX_KEPT_TYPES).map((node) => clipLine(node.type, MAX_LABEL))
   return { types: clipped.map(({ text }) => text), cut: kept.length > MAX_KEPT_TYPES || clipped.some(({ cut }) => cut) }
 }
