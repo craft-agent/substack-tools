@@ -845,11 +845,37 @@ and every entry point checks them the same way.
   document of nested blocks; an agent writes Markdown well and that document
   badly, so the tools convert in both directions and no argument or result
   carries the document itself.
-- **What Markdown cannot say is kept, not dropped.** A block with no Markdown
+- **The document is the one Substack's editor saves.** Its node names and
+  attributes are taken from drafts written in the editor, not from another
+  library's builder: a document built to other shapes is one the editor never
+  wrote, and nobody has seen what it does with one.
+- **What Markdown cannot say is kept, not dropped.** A node with no Markdown
   form is written into the Markdown as a marker, an HTML comment that carries
-  the block, and an image keeps in a marker what its Markdown leaves out.
-  Markdown read from a draft and written back unchanged leaves the draft's
-  document as it was.
+  the whole node, and a block keeps in a second marker, on the line after it,
+  the attributes its Markdown leaves out: an image's sizes, a paragraph's
+  alignment. Markdown read from a draft and written back unchanged leaves the
+  draft's document as it was.
+- **The conversion to Markdown holds itself to that.** It converts what it
+  wrote back and compares; a node that would not return as it was is carried
+  whole in a marker instead. The promise then covers the shapes nobody has
+  measured, and its cost is a marker where text was expected.
+- **Attributes the editor sets by itself are not written into the Markdown.**
+  Every paragraph carries an alignment and every link a target, the same on
+  each; written out, they would bury the text under markers. Markdown is
+  converted like a document, the draft as it is now: a node gets the
+  attributes the nodes of its type hold there, and where there is none, the
+  ones measured from the editor. Values written into the code alone go stale
+  the day the editor adds an attribute, and every paragraph of every draft
+  then reads as a marker.
+- **A mark Markdown's delimiters cannot place is written as a tag.** Emphasis
+  that touches a bracket, a full stop or a space is not emphasis to a Markdown
+  parser, and Japanese prose is full of the first two. `<strong>`, `<em>`,
+  `<s>`, `<code>`, `<sub>` and `<sup>` are written there and read back as the
+  same marks, so the text stays readable and can be edited.
+- **Markdown that has no form in the document is named, not dropped.** An
+  image inside a line of text and HTML that is neither a marker nor one of
+  those tags cannot be written; the conversion lists each, so a write can
+  refuse it or show what it leaves out.
 - **A new body replaces the whole old one**, so a caller starts from the
   draft as it reads now and keeps its markers.
 - **An update that would lose a marked block is refused** unless
