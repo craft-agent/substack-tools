@@ -27,6 +27,7 @@ export function fakeCall(answer: (url: URL) => unknown, account = "default"): Fa
       return await answer(new URL(url))
     },
     send: refuse,
+    sendForm: refuse,
     async profile() {
       requests.push(PROFILE_URL)
       return (await answer(new URL(PROFILE_URL))) as Profile

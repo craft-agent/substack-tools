@@ -27,6 +27,9 @@ export const READ_CALL_TIMEOUT_MS = 60_000
 /** The most one request may take, as long as the call's own limit leaves that much. */
 export const REQUEST_TIMEOUT_MS = 30_000
 
+/** The most a form request may take, as long as the call's own limit leaves that much: it may carry an upload. */
+export const FORM_REQUEST_TIMEOUT_MS = 120_000
+
 /** The most bytes of decoded body a reply may have. */
 export const MAX_REPLY_BYTES = 8 * 1024 * 1024
 
@@ -41,6 +44,8 @@ const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 const JSON_CONTENT_TYPE = "application/json"
+
+const FORM_CONTENT_TYPE = "application/x-www-form-urlencoded"
 
 /** The statuses that send a read elsewhere, when they carry a `location`. */
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308])
@@ -105,6 +110,8 @@ export type SubstackClient = {
   get(url: string | URL): Promise<unknown>
   /** Anything but a read: sent once to Substack with the cookies, never redirected; the reply's JSON (or `null` for an empty 2xx body). */
   send(method: string, url: string | URL, json?: unknown): Promise<unknown>
+  /** A form sent to Substack: POST, `application/x-www-form-urlencoded`, once, never redirected; the reply's JSON (or `null` for an empty 2xx body). */
+  sendForm(url: string | URL, fields: Readonly<Record<string, string>>): Promise<unknown>
   /** The signed-in user, or `unauthenticated` when Substack does not recognise the session. */
   profile(): Promise<Profile>
   report(): ClientReport
@@ -121,6 +128,8 @@ type Pending = {
   method: string
   url: URL
   payload?: Payload
+  /** The most the request may take; `REQUEST_TIMEOUT_MS` when absent. */
+  timeoutMs?: number
 }
 
 /** What a request is sent with: the headers its session calls for, and the addresses a custom host is pinned to. */
@@ -200,11 +209,11 @@ function isProfile(value: unknown): value is Profile {
  * redirects, each hop judged afresh; nothing else is redirected, and nothing
  * is retried. Substack's answers become `ToolError`s as `judgeReply` says; a
  * 401 or 403 is checked once against the profile before it is called a
- * refused session. A request that changes something (`send`)
- * that may have arrived and has no answer to show for it (a redirect, a
- * status outside 2xx that Substack did not refuse, a body that is not JSON,
- * a failure after the connection was made) is `uncertain`, and the report's
- * `wrote` says it was made. Every result and error is masked of the cookies.
+ * refused session. A request that changes something (`send`, `sendForm`) may
+ * have arrived without an answer to show for it: a redirect, a status outside
+ * 2xx that Substack did not refuse, a body that is not JSON, or a failure
+ * after the connection was made. That is `uncertain`, and the report's
+ * `wrote` says such a request was made. Every result and error is masked of the cookies.
  */
 export function createSubstackClient(options: SubstackClientOptions): SubstackClient {
   const { cookies, now, deadline, signal, connect, lookup } = options
@@ -269,7 +278,7 @@ export function createSubstackClient(options: SubstackClientOptions): SubstackCl
           url,
           headers:
             payload === undefined ? prepared.headers : { ...prepared.headers, "content-type": payload.contentType },
-          timeoutMs: Math.min(REQUEST_TIMEOUT_MS, left),
+          timeoutMs: Math.min(pending.timeoutMs ?? REQUEST_TIMEOUT_MS, left),
           maxBytes: MAX_REPLY_BYTES,
           ...(payload !== undefined && { body: payload.text }),
           ...(prepared.lookup && { lookup: prepared.lookup }),
@@ -359,6 +368,16 @@ export function createSubstackClient(options: SubstackClientOptions): SubstackCl
         const payload = text === undefined ? undefined : { text, contentType: JSON_CONTENT_TYPE }
         return run({ mode: "write", method, url: parseUrl(url), ...(payload && { payload }) })
       }),
+    sendForm: (url, fields) =>
+      masked(() =>
+        run({
+          mode: "write",
+          method: "POST",
+          url: parseUrl(url),
+          payload: { text: new URLSearchParams(fields).toString(), contentType: FORM_CONTENT_TYPE },
+          timeoutMs: FORM_REQUEST_TIMEOUT_MS,
+        }),
+      ),
     profile: () => masked(fetchProfile),
     report: () => ({
       contacted: state.contacted,

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { EventEmitter } from "node:events"
 import type { ClientRequest } from "node:http"
 import type { Connect } from "./transport"
-import { closeFakeClients, fakeClient, toolError } from "./client.testing"
+import { closeFakeClients, fakeClient, MAY_HAVE_BEEN_CARRIED_OUT, toolError } from "./client.testing"
 
 /** A write's address. */
 const WRITE_URL = "https://substack.com/api/v1/drafts"
@@ -32,7 +32,14 @@ describe("a write whose TLS handshake failed", () => {
     const fake = await fakeClient(undefined, { base: failingHandshake() })
     const error = await toolError(fake.client.send("POST", WRITE_URL, { a: 1 }))
     expect(error).toMatchObject({ code: "upstream_error", details: { reason: "unreachable" } })
-    expect(error.message).not.toContain("may have been carried out")
+    expect(error.message).not.toContain(MAY_HAVE_BEEN_CARRIED_OUT)
+    expect(fake.client.report()).toEqual({ contacted: true, wrote: false })
+  })
+
+  test("a form is unreachable too, and wrote nothing", async () => {
+    const fake = await fakeClient(undefined, { base: failingHandshake() })
+    const error = await toolError(fake.client.sendForm(WRITE_URL, { image: "data" }))
+    expect(error).toMatchObject({ code: "upstream_error", details: { reason: "unreachable" } })
     expect(fake.client.report()).toEqual({ contacted: true, wrote: false })
   })
 })
