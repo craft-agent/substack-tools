@@ -11,9 +11,9 @@ export const PROJECT = {
   /** Every setting's environment variable is `<envPrefix>_<SETTING>`. */
   envPrefix: "SUBSTACK_TOOLS",
   /** The toolsets, in the order `all` lists them. */
-  toolsets: ["account", "posts"] as readonly string[],
+  toolsets: ["account", "posts", "inbox", "publication", "drafts"] as readonly string[],
   /** The toolsets on when a setting names none. */
-  defaultToolsets: ["account", "posts"] as readonly string[],
+  defaultToolsets: ["account", "posts", "inbox", "publication", "drafts"] as readonly string[],
   /** The package's own settings, which the tools themselves read: each snake_case name and its type, with bounds when it needs them. */
   options: {
     state_dir: "path",

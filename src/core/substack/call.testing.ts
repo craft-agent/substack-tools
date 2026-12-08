@@ -1,9 +1,9 @@
 import type { SubstackCall } from "./call"
-import type { SubstackClient } from "./client"
+import { PROFILE_URL, type Profile, type SubstackClient } from "./client"
 
 /** A `SubstackCall` that never leaves the process, with what it was asked. */
 export type FakeCall = SubstackCall & {
-  /** The URL of every `get`, in order. */
+  /** The URL of every `get` and of every `profile`, in order. */
   requests: string[]
   /** The options of every call, in order. */
   calls: Parameters<SubstackCall>[0][]
@@ -11,8 +11,9 @@ export type FakeCall = SubstackCall & {
 
 /**
  * A `SubstackCall` whose client answers every `get` with `answer(url)` (which
- * may throw a `ToolError` to play a failure) and refuses anything else, and
- * that reports the label `account`.
+ * may throw a `ToolError` to play a failure), and its `profile` with
+ * `answer(new URL(PROFILE_URL))`; it refuses anything else, and reports the
+ * label `account`.
  */
 export function fakeCall(answer: (url: URL) => unknown, account = "default"): FakeCall {
   const requests: string[] = []
@@ -26,7 +27,10 @@ export function fakeCall(answer: (url: URL) => unknown, account = "default"): Fa
       return await answer(new URL(url))
     },
     send: refuse,
-    profile: refuse,
+    async profile() {
+      requests.push(PROFILE_URL)
+      return (await answer(new URL(PROFILE_URL))) as Profile
+    },
     report: () => ({ contacted: true }),
   }
   const call: SubstackCall = async (options, run) => {

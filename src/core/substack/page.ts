@@ -1,6 +1,14 @@
 import { z } from "zod"
 import { MAX_CURSOR_LENGTH } from "./cursor"
 
+/** The `account` argument every read takes. */
+export function accountArgument() {
+  return z.string().optional().describe("The account's label; may be left out while only one account is set up.")
+}
+
+/** The `account` of a result. */
+export const accountResult = z.string().describe("The label of the account that read.")
+
 /** The `limit` argument of a paged read, described after `prefix`. */
 export function limitArgument(defaultLimit: number, maxLimit: number, prefix = "") {
   return z

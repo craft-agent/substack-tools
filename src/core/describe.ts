@@ -59,6 +59,11 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null
 }
 
+/** Whether `value` is a number that is neither infinite nor NaN. */
+export function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value)
+}
+
 /** The entries of a template's values, none when they are absent, else `undefined` when they are not a plain record of at most `MAX_HEADLINE_VALUES`. */
 function valueEntries(values: unknown): [string, unknown][] | undefined {
   if (values === undefined) return []

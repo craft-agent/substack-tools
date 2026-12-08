@@ -24,7 +24,8 @@ type CursorBody = z.infer<typeof cursorSchema>
 /** What a cursor continues: the read, and the arguments that decide what the read reads (never `limit`, `account` or `cursor`). */
 export type CursorScope = { read: string; args: Readonly<Record<string, string | number | boolean | null>> }
 
-function invalidCursor(wrong: string): ToolError {
+/** The `invalid_argument` of a cursor that cannot continue the read, saying what is `wrong` with it. */
+export function invalidCursor(wrong: string): ToolError {
   return new ToolError("invalid_argument", `${wrong}; a cursor continues only the read and the arguments that gave it.`)
 }
 

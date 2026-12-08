@@ -5,10 +5,13 @@ manifest_version: 1
 requires_hermes: ">=0.22"
 provides_tools:
   - substack_account_read
+  - substack_draft_read
   - substack_grant_create
   - substack_grant_read
   - substack_grant_revoke
+  - substack_inbox_read
   - substack_post_read
+  - substack_publication_read
 provides_hooks:
   - pre_tool_call
 config_schema:

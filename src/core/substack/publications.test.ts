@@ -1,6 +1,34 @@
 import { describe, expect, test } from "bun:test"
 import { ToolError } from "../errors"
-import { publicationHost } from "./publications"
+import { publicationHost, substackHost } from "./publications"
+
+describe("substackHost", () => {
+  test.each([
+    ["ann", "ann.substack.com"],
+    ["a", "a.substack.com"],
+    ["on-the-edge", "on-the-edge.substack.com"],
+    ["a".repeat(63), `${"a".repeat(63)}.substack.com`],
+  ])("%s is the subdomain of %s", (subdomain, host) => {
+    expect(substackHost(subdomain)).toBe(host)
+  })
+
+  test.each([
+    "",
+    " ann",
+    "Ann",
+    "ann.example",
+    "ann.substack.com",
+    "-ann",
+    "ann-",
+    "a b",
+    "a".repeat(64),
+    "www",
+    "open",
+    "api",
+  ])("%p is no publication's subdomain", (subdomain) => {
+    expect(substackHost(subdomain)).toBeNull()
+  })
+})
 
 describe("publicationHost", () => {
   test.each([
