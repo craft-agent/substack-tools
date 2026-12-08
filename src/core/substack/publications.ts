@@ -26,6 +26,12 @@ const OPEN_PATH_PATTERN = /^\/pub\/([^/]+)(?:\/|$)/
 /** The URL protocols of the web. */
 export const WEB_PROTOCOLS: ReadonlySet<string> = new Set(["https:", "http:"])
 
+/** The host of the publication whose subdomain is `subdomain`, or null when that is not one DNS label of a publication's name. */
+export function substackHost(subdomain: string): string | null {
+  const host = `${subdomain}.${SUBSTACK_DOMAIN}`
+  return NAME_PATTERN.test(subdomain) && !NOT_PUBLICATIONS.has(host) ? host : null
+}
+
 function notAPublication(argument: string, why: string): ToolError {
   return new ToolError(
     "invalid_argument",
@@ -72,4 +78,14 @@ export function publicationHost(value: string, argument = "publication"): string
     throw notAPublication(argument, "names no publication")
   }
   return host
+}
+
+/** The host `value` names when `publicationHost` accepts it, else null; never throws. */
+export function hostOrNull(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  try {
+    return publicationHost(value)
+  } catch {
+    return null
+  }
 }
