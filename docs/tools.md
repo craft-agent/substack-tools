@@ -56,6 +56,19 @@ many requests it takes.
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | `substack_draft_read` | list the account's drafts, paged (`list`); read one draft with its body as Markdown (`view`); read Substack's pre-publish checks of one draft, `errors` and `suggestions` (`prepublish`) | read  |
 
+## Publishing (`publishing`)
+
+On by default; `read_only` leaves it out. Writes to the account's own
+publication, its primary one or the one named, which the account must be admin
+of. Every call asks the person first, shows what it carries, and counts as one
+write against the account's daily cap. Nothing is retried: a write that may
+have reached Substack fails as `uncertain`, and is not repeated before a person
+has looked.
+
+| Tool                    | What it does                                                                                                                                           | Class |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| `substack_draft_create` | create a private draft from a title, a subtitle, an audience and a Markdown body, uploading the local images it names; it publishes and emails nothing | add   |
+
 ## Grants (`grants`)
 
 Off by default. Delegates bounded writes for jobs where no person can answer;

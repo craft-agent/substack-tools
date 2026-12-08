@@ -10,6 +10,7 @@ const EXIT_USAGE = 2
 const UNKNOWN_TOOL = "unknown_nonexistent_read"
 const DRAFT_TOOL = "substack_draft_read"
 const DRAFT_METHOD = "view"
+const CREATE_TOOL = "substack_draft_create"
 
 function expect(condition, message) {
   if (!condition) throw new Error(message)
@@ -62,6 +63,17 @@ function listsTheDraftMethods() {
   console.log(`list gives ${DRAFT_TOOL} the methods ${methods.join(", ")}.`)
 }
 
+function listsTheCreateToolUnlessReadOnly() {
+  const listed = (args) => {
+    const run = cli(["list", ...args])
+    expect(run.status === 0, `Expected exit 0 for list ${args.join(" ")}, got ${run.status}: ${run.stderr}`)
+    return JSON.parse(run.stdout).map((tool) => tool.id)
+  }
+  expect(listed([]).includes(CREATE_TOOL), `Expected list to give ${CREATE_TOOL}.`)
+  expect(!listed(["--read-only"]).includes(CREATE_TOOL), `Expected list --read-only to leave out ${CREATE_TOOL}.`)
+  console.log(`list gives ${CREATE_TOOL} by default and leaves it out with --read-only.`)
+}
+
 function rejectsAnUnknownTool() {
   const run = cli(["run", UNKNOWN_TOOL, "--cwd", process.cwd()], "{}")
   const code = JSON.parse(run.stdout).error?.code
@@ -82,6 +94,7 @@ function rejectsConfirm() {
 try {
   await listsTheServersTools()
   listsTheDraftMethods()
+  listsTheCreateToolUnlessReadOnly()
   rejectsAnUnknownTool()
   rejectsConfirm()
 } catch (error) {
