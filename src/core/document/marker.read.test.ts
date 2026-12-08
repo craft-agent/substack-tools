@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { Buffer } from "node:buffer"
 import { ToolError } from "../errors"
+import { b64 } from "./builders.testing"
 import { readMarker } from "./marker"
-
-const b64 = (text: string): string => Buffer.from(text, "utf8").toString("base64url")
 
 const GOOD = b64('{"type":"paywall"}')
 
