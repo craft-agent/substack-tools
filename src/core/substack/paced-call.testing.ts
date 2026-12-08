@@ -14,6 +14,7 @@ import {
 } from "./client.testing"
 import { cookieVariable, cookiesFrom, type Cookies } from "./cookies"
 import { ensureLabelDir, type LabelPaths } from "./labels"
+import type { Outbox } from "./outbox"
 import { pacedCall, type PacedCallOptions } from "./paced-call"
 import { paceSettings, type PaceSettings } from "./pacing"
 import { removeTempDirs, tempStateDir } from "./pacing.testing"
@@ -65,7 +66,7 @@ export type PacedFixture = {
   /** Changes what the fake server answers from now on. */
   respond(handler: (request: FakeRequest) => FakeReply | Promise<FakeReply>): void
   /** `pacedCall` with the fixture's label, cookies, settings, clock, sleep and server; `extra` overrides any option. */
-  run<T>(run: (client: SubstackClient) => Promise<T>, extra?: Partial<PacedCallOptions<T>>): Promise<T>
+  run<T>(run: (client: SubstackClient, outbox: Outbox) => Promise<T>, extra?: Partial<PacedCallOptions<T>>): Promise<T>
   /** A read call: a GET of `READ_URL`. */
   read(extra?: Partial<PacedCallOptions<unknown>>): Promise<unknown>
   /** A write call: a POST to `WRITE_URL`. */

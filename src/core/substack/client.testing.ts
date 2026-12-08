@@ -106,6 +106,25 @@ export function fakeLookup(names: FakeClientOptions["names"] = {}): FakeLookup {
   return Object.assign(lookup, { calls })
 }
 
+/** What the message of an `uncertain` write says besides what happened. */
+export const MAY_HAVE_BEEN_CARRIED_OUT = "may have been carried out"
+
+/** The delays of every timer set while `run` runs, in order. */
+export async function timerDelays(run: () => Promise<unknown>): Promise<number[]> {
+  const original = globalThis.setTimeout
+  const delays: number[] = []
+  globalThis.setTimeout = ((handler: () => void, ms?: number, ...args: unknown[]) => {
+    delays.push(ms ?? 0)
+    return original(handler, ms, ...args)
+  }) as typeof setTimeout
+  try {
+    await run()
+  } finally {
+    globalThis.setTimeout = original
+  }
+  return delays
+}
+
 /** The `ToolError` `promise` rejects with; fails the test where it resolves or rejects with anything else. */
 export async function toolError(promise: Promise<unknown>): Promise<ToolError> {
   const error = await rejected(promise)

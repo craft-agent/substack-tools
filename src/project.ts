@@ -11,9 +11,9 @@ export const PROJECT = {
   /** Every setting's environment variable is `<envPrefix>_<SETTING>`. */
   envPrefix: "SUBSTACK_TOOLS",
   /** The toolsets, in the order `all` lists them. */
-  toolsets: ["account", "posts", "inbox", "publication", "drafts"] as readonly string[],
+  toolsets: ["account", "posts", "inbox", "publication", "drafts", "publishing"] as readonly string[],
   /** The toolsets on when a setting names none. */
-  defaultToolsets: ["account", "posts", "inbox", "publication", "drafts"] as readonly string[],
+  defaultToolsets: ["account", "posts", "inbox", "publication", "drafts", "publishing"] as readonly string[],
   /** The package's own settings, which the tools themselves read: each snake_case name and its type, with bounds when it needs them. */
   options: {
     state_dir: "path",
@@ -21,6 +21,7 @@ export const PROJECT = {
     reads_per_hour: { type: "number", integer: true, min: 1, max: 120 },
     reads_per_day: { type: "number", integer: true, min: 1, max: 600 },
     writes_per_day: { type: "number", integer: true, min: 1, max: 50 },
+    upload_dirs: { type: "paths", max: 20 },
   } as Readonly<Record<string, OptionSpec>>,
   /** The environment variables the tools read besides the settings, which Codex forwards to the server after them. */
   toolVariables: ["XDG_STATE_HOME"] as readonly string[],

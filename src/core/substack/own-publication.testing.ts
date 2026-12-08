@@ -1,4 +1,4 @@
-import { fakeCall, type FakeCall } from "./call.testing"
+import { fakeCall, type FakeCall, type FakePlays } from "./call.testing"
 import { PROFILE_URL } from "./client"
 import { ownPublication, type OwnPublication } from "./own-publication"
 
@@ -68,10 +68,16 @@ export function ownProfile(parts: Record<string, unknown> = {}): Record<string, 
 
 /**
  * A fake call whose client answers the profile with `profile` (an admin of
- * `OWN_PUBLICATION` by default) and every other read with `answer(url)`.
+ * `OWN_PUBLICATION` by default) and every other read with `answer(url)`; its
+ * writes and outbox are played by `plays`, as in `fakeCall`.
  */
-export function ownCall(answer: (url: URL) => unknown, profile: unknown = ownProfile(), account?: string): FakeCall {
-  return fakeCall((url) => (String(url) === PROFILE_URL ? profile : answer(url)), account)
+export function ownCall(
+  answer: (url: URL) => unknown,
+  profile: unknown = ownProfile(),
+  account?: string,
+  plays?: FakePlays,
+): FakeCall {
+  return fakeCall((url) => (String(url) === PROFILE_URL ? profile : answer(url)), account, plays)
 }
 
 /** What `ownPublication` makes of `profile` for `named`, with the fake call it ran in. */

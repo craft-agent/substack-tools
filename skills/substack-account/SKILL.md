@@ -47,6 +47,22 @@ cookies, and Substack can end that session at any time.
   `writes_per_day` alone leaves the account `ready` for reading; the hint says
   when writes resume.
 
+## Writes whose outcome is unknown
+
+`unsettled_writes` lists, newest first, the writes of the account whose outcome
+is unknown (`unsettled_writes_total` counts them all): the tool, the `step` that
+was being sent, the draft, and when it began and was sent, never what was
+written. `uncertain` means the call said the write may have reached Substack;
+`unanswered` means the call ended without an answer. They change no `health` or
+`action`, and they are kept for 30 days.
+
+- Report each one to the person, with its tool, draft and times, and say that a
+  person must look on Substack before any write is made again. Do not repeat
+  the write on your own: it may already have happened, and a second one
+  publishes or emails twice.
+- A step that was sent within the last few minutes is not listed yet, since its
+  call may still be running; read the account again later.
+
 ## What each `action` means
 
 - `login`: the cookies are missing, invalid, unreadable or refused. Relay

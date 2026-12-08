@@ -10,9 +10,9 @@ registers.
 On by default. Reports each account set up from local state alone: it never
 contacts Substack and returns nothing of the cookies.
 
-| Tool                    | What it does                                                                       | Class |
-| ----------------------- | ---------------------------------------------------------------------------------- | ----- |
-| `substack_account_read` | report each account's cookies, remembered refusal, rate limit, usage and next step | read  |
+| Tool                    | What it does                                                                                                        | Class |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- | ----- |
+| `substack_account_read` | report each account's cookies, remembered refusal, rate limit, usage, writes whose outcome is unknown and next step | read  |
 
 ## Posts (`posts`)
 
@@ -48,13 +48,28 @@ counted against the account's pacing, however many requests it takes.
 
 On by default. Reads the drafts of the account's own publication, its primary
 one or the one named, which the account must be admin of, a draft's body as
-Markdown, and Substack's own pre-publish checks of one draft. It writes
+Markdown with its `revision`, a hash of the draft's state that a change to it
+must name, and Substack's own pre-publish checks of one draft. It writes
 nothing. Each call is one read counted against the account's pacing, however
 many requests it takes.
 
-| Tool                  | What it does                                                                                                                                                                             | Class |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `substack_draft_read` | list the account's drafts, paged (`list`); read one draft with its body as Markdown (`view`); read Substack's pre-publish checks of one draft, `errors` and `suggestions` (`prepublish`) | read  |
+| Tool                  | What it does                                                                                                                                                                                                | Class |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `substack_draft_read` | list the account's drafts, paged (`list`); read one draft with its body as Markdown and its `revision` (`view`); read Substack's pre-publish checks of one draft, `errors` and `suggestions` (`prepublish`) | read  |
+
+## Publishing (`publishing`)
+
+On by default; `read_only` leaves it out. Writes to the account's own
+publication, its primary one or the one named, which the account must be admin
+of. Every call asks the person first, shows what it carries, and counts as one
+write against the account's daily cap. Nothing is retried: a write that may
+have reached Substack fails as `uncertain`, and is not repeated before a person
+has looked.
+
+| Tool                    | What it does                                                                                                                                           | Class     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| `substack_draft_create` | create a private draft from a title, a subtitle, an audience and a Markdown body, uploading the local images it names; it publishes and emails nothing | add       |
+| `substack_draft_update` | change the title, subtitle, body or audience of a draft, given the `revision` that `substack_draft_read` `view` gave it; a published post is refused   | overwrite |
 
 ## Grants (`grants`)
 

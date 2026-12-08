@@ -3,6 +3,7 @@ import { createSubstackClient, READ_CALL_TIMEOUT_MS, type SubstackClient } from 
 import type { Cookies } from "./cookies"
 import type { Lookup } from "./hosts"
 import type { LabelPaths } from "./labels"
+import { openOutbox, type Outbox } from "./outbox"
 import { gapWait, recorded, refusal, type CallKind, type PaceSettings } from "./pacing"
 import { readPacingState, writePacingState, type PacingState, type Refusal } from "./pacing-state"
 import { abortableSleep, type Sleep } from "./sleep"
@@ -17,8 +18,8 @@ export type PacedCallOptions<T> = {
   cookies: Cookies
   kind: CallKind
   settings: PaceSettings
-  /** What the call does: every request it makes goes through this client. */
-  run: (client: SubstackClient) => Promise<T>
+  /** What the call does: every request it makes goes through this client; a call that writes keeps the ledger of its steps in the outbox. */
+  run: (client: SubstackClient, outbox: Outbox) => Promise<T>
   /** The clock, epoch ms. */
   now: () => number
   signal?: AbortSignal
@@ -71,7 +72,7 @@ async function underLock<T>(options: PacedCallOptions<T>, sleep: Sleep): Promise
 
   let result: T
   try {
-    result = await run(client)
+    result = await run(client, openOutbox(paths, now))
   } catch (error) {
     // What Substack said is what the caller must see; a state that cannot be kept is lost beside it.
     await record(options, state, client).catch(() => {})
@@ -87,15 +88,19 @@ async function underLock<T>(options: PacedCallOptions<T>, sleep: Sleep): Promise
  * it ends), refuses without a request while the label remembers a refusal of
  * these same cookies, while Substack's rate limit runs or past a cap, waits out
  * the gap since the last counted call (an abort there records nothing), then
- * gives `run` one client whose time limit starts after the gap.
+ * gives `run` one client whose time limit starts after the gap, and the label's
+ * outbox, which a call that writes opens one ledger in (`run` is under the lock,
+ * so no other write of the label is in progress).
  *
  * Whatever `run` does, an abort included, is recorded when it changed
- * something: the call is counted when the client contacted, or may have
- * contacted, Substack, and a verdict on the session or a rate limit is
- * remembered even when `run` then fails. `run`'s result and errors are passed
- * on untouched; when recording fails, `run`'s own error is still the one
- * thrown, and after a result the recording's error is: a call that was made and
- * not counted must not look like a success.
+ * something. The call is counted when the client contacted, or may have
+ * contacted, Substack: as a write only when `kind` is `write` and a request
+ * that changes something was sent, otherwise as a read (a write call that only
+ * read, or whose change never left, is a read). A verdict on the session or a
+ * rate limit is remembered even when `run` then fails. `run`'s result and
+ * errors are passed on untouched; when recording fails, `run`'s own error is
+ * still the one thrown, and after a result the recording's error is: a call
+ * that was made and not counted must not look like a success.
  */
 export async function pacedCall<T>(options: PacedCallOptions<T>): Promise<T> {
   const { paths, now, signal, lockWaitMs = DEFAULT_LOCK_WAIT_MS, sleep = abortableSleep } = options

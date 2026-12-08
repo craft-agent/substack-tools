@@ -4,13 +4,17 @@ import type { ToolContext } from "../tool"
 import type { SubstackClient } from "./client"
 import { cookieVariable, readCookies, type Cookies } from "./cookies"
 import { pickLabel, type LabelPaths } from "./labels"
+import type { Outbox } from "./outbox"
 import { pacedCall, type PacedCallOptions } from "./paced-call"
 import { paceSettings, type CallKind } from "./pacing"
 
-/** `callSubstack` bound to a call's context: what a tool's reads take, so a test can give them a fake. */
+/**
+ * `callSubstack` bound to a call's context: what a tool takes, so a test can give it a fake. `run`
+ * gets the client and the label's outbox, which only a call that writes opens a ledger in.
+ */
 export type SubstackCall = <T>(
   options: { account?: string; kind: CallKind },
-  run: (client: SubstackClient) => Promise<T>,
+  run: (client: SubstackClient, outbox: Outbox) => Promise<T>,
 ) => Promise<{ account: string; result: T }>
 
 /** What the caller of a tool call may replace: the waiting, the lock's patience and the connections, in tests. */
@@ -63,7 +67,8 @@ async function accountCookies(runtime: ToolRuntime, paths: LabelPaths, command: 
 /**
  * What a tool calls to reach Substack: picks the account (`account`, or the
  * only one), takes its cookies and runs `run` through its pacing as one call of
- * `kind` (see `pacedCall`). Returns the label that was used with `run`'s
+ * `kind` (see `pacedCall`); `run` gets the client and the label's outbox, which
+ * is for a call that writes. Returns the label that was used with `run`'s
  * result. Nothing is locked, waited for or counted when there is no account or
  * no usable cookies.
  *
@@ -76,7 +81,7 @@ async function accountCookies(runtime: ToolRuntime, paths: LabelPaths, command: 
 export async function callSubstack<T>(
   ctx: ToolContext,
   options: { account?: string; kind: CallKind },
-  run: (client: SubstackClient) => Promise<T>,
+  run: (client: SubstackClient, outbox: Outbox) => Promise<T>,
   overrides: CallOverrides = {},
 ): Promise<{ account: string; result: T }> {
   const { runtime, stateDir } = requireRuntime(ctx, CALLS_SUBJECT)

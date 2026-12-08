@@ -9,6 +9,28 @@ const EXIT_USAGE = 2
 const UNKNOWN_TOOL = "unknown_nonexistent_read"
 const DRAFT_TOOL = "substack_draft_read"
 const DRAFT_METHOD = "view"
+const WRITE_TOOLS = ["substack_draft_create", "substack_draft_update"]
+
+/** The tool names the server lists when it is started with `args`. */
+async function toolNames(args) {
+  const client = new Client({ name: "smoke", version: "0.0.0" })
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER, ...args] }))
+  try {
+    return (await client.listTools()).tools.map((tool) => tool.name)
+  } finally {
+    await client.close()
+  }
+}
+
+async function listsTheWriteToolsUnlessReadOnly() {
+  const names = await toolNames([])
+  const readOnly = await toolNames(["--read-only"])
+  for (const tool of WRITE_TOOLS) {
+    if (!names.includes(tool)) throw new Error(`Expected ${tool} to be listed, got ${names.join(", ")}.`)
+    if (readOnly.includes(tool)) throw new Error(`Expected ${tool} to be left out by --read-only.`)
+    console.log(`${tool} is listed by default and left out by --read-only.`)
+  }
+}
 
 async function listTools() {
   const client = new Client({ name: "smoke", version: "0.0.0" })
@@ -49,6 +71,7 @@ function rejectsBadSettings() {
 
 try {
   await listTools()
+  await listsTheWriteToolsUnlessReadOnly()
   rejectsBadSettings()
 } catch (error) {
   console.error(error)

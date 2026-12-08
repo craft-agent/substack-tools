@@ -7,6 +7,7 @@ import { toolError } from "../substack/client.testing"
 import { UNTRUSTED_NOTE } from "../substack/clip"
 import { ownCall, ownMembership, ownProfile, OWN_PUBLICATION, profileWith } from "../substack/own-publication.testing"
 import { draftReply, viewArgs, viewUrl } from "./drafts.testing"
+import { draftRevision } from "./revision"
 import { draftReadOutput } from "./schemas"
 import { shapeDraft } from "./shape"
 import { readDraft } from "./view"
@@ -25,6 +26,7 @@ describe("readDraft", () => {
       account: "default",
       publication: { name: "Ann's Letter", host: "ann.substack.com", role: "admin" },
       info: shapeDraft(draftReply(7, BODY), OWN_PUBLICATION),
+      revision: draftRevision(draftReply(7, BODY)),
       markdown: "Hello there.\n",
       omitted_blocks: 0,
       kept: 0,
@@ -76,6 +78,25 @@ describe("readDraft", () => {
       created: "2026-12-01T08:00:00.000Z",
       scheduled_for: "2026-12-20T08:00:00.000Z",
     })
+  })
+
+  test("the revision is the draft's, whatever the order of the keys of its body", async () => {
+    const reordered = JSON.stringify({ content: [], type: "doc" })
+    const first = await readDraft(
+      viewArgs(),
+      ownCall(() => draftReply(7, JSON.stringify({ type: "doc", content: [] }))),
+    )
+    const second = await readDraft(
+      viewArgs(),
+      ownCall(() => draftReply(7, reordered)),
+    )
+    expect(first.revision).toMatch(/^[0-9a-f]{32}$/)
+    expect(second.revision).toBe(first.revision)
+    const edited = await readDraft(
+      viewArgs(),
+      ownCall(() => draftReply(7, BODY)),
+    )
+    expect(edited.revision).not.toBe(first.revision)
   })
 
   test("the result parses with the output schema", async () => {

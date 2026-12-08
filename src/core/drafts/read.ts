@@ -36,6 +36,7 @@ export const substackDraftRead = defineTool({
     "The body is Substack's document written as Markdown. What Markdown cannot say is carried in comments: `<!-- substack-node:v1 … -->` for a whole block or inline node, and `<!-- substack-attrs:v1 … -->` after a block for its other attributes. " +
     "These comments are part of the body and must be kept exactly as read wherever the Markdown is passed on. " +
     "`kept` counts the nodes carried whole and `kept_types` names them. " +
+    "`revision` is the draft's state as a short hash, which a tool that changes the draft must be given. " +
     `A body over ${MAX_DRAFT_MARKDOWN.toLocaleString("en-US")} characters is cut at the end of a block: \`omitted_blocks\` says how many blocks are missing and \`clipped\` names \`markdown\`, and such a body is incomplete. ` +
     "Method `prepublish` takes `draft`, a draft's id, and gives Substack's own checks for it, `errors` and `suggestions`, each a list of checks with an `identifier` and `details`; it changes nothing. " +
     "Each call is one read, however many requests it takes, counted against the account's pacing. " +

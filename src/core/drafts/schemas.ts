@@ -15,10 +15,10 @@ export const MAX_DRAFT_LIMIT = 50
 export const MAX_KEPT_TYPES = 50
 
 /** The longest `publication` the schema takes, in characters. */
-const MAX_PUBLICATION_LENGTH = 300
+export const MAX_PUBLICATION_LENGTH = 300
 
 /** The longest `draft` the schema takes, in characters. */
-const MAX_DRAFT_LENGTH = 20
+export const MAX_DRAFT_LENGTH = 20
 
 const LIST = "Method `list`: "
 const VIEW = "Method `view`: "
@@ -91,6 +91,12 @@ export const draftReadOutput = z.object({
   drafts: z.array(draftSchema).optional().describe(`${LIST}the page of drafts.`),
   cursor: cursorResult.optional().describe(`${LIST}the \`cursor\` of the next page, null when there is no more.`),
   info: draftSchema.optional().describe(`${VIEW}the draft, with the fields \`list\` gives.`),
+  revision: z
+    .string()
+    .optional()
+    .describe(
+      `${VIEW}the draft's state as a short hash; a tool that changes the draft must be given it, and it changes whenever the title, subtitle, body, audience, email setting or schedule does.`,
+    ),
   markdown: z
     .string()
     .optional()
@@ -145,7 +151,10 @@ export type ListOutput = Required<Pick<DraftReadOutput, CommonFields | "drafts" 
 
 /** The result of `view`: the fields of `DraftReadOutput` it always gives. */
 export type ViewOutput = Required<
-  Pick<DraftReadOutput, CommonFields | "info" | "markdown" | "omitted_blocks" | "kept" | "kept_types" | "clipped">
+  Pick<
+    DraftReadOutput,
+    CommonFields | "info" | "revision" | "markdown" | "omitted_blocks" | "kept" | "kept_types" | "clipped"
+  >
 > & { method: "view" }
 
 /** The result of `prepublish`: the fields of `DraftReadOutput` it always gives. */

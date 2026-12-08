@@ -41,7 +41,7 @@ describe("429", () => {
         details: { reason: "substack", retry_at: new Date(until).toISOString() },
       })
       expect(error.message).toContain(new Date(until).toISOString())
-      expect(fake.client.report()).toEqual({ contacted: true, rateLimitedUntil: until })
+      expect(fake.client.report()).toEqual({ contacted: true, wrote: false, rateLimitedUntil: until })
       expect(fake.server.requests).toHaveLength(1)
     })
   }
@@ -83,7 +83,7 @@ describe("a bot-protection challenge", () => {
       const { error, fake } = await failWith(reply)
       expect(error).toMatchObject({ code: "upstream_error", details: { reason: "challenge" } })
       expect(fake.server.requests).toHaveLength(1)
-      expect(fake.client.report()).toEqual({ contacted: true })
+      expect(fake.client.report()).toEqual({ contacted: true, wrote: false })
     })
   }
 
@@ -117,7 +117,7 @@ describe("other answers", () => {
     expect(error.code).toBe("not_found")
     expect(error.message).toContain("substack.com/api/v1/a")
     expect(error.message).not.toContain("q=1")
-    expect(fake.client.report()).toEqual({ contacted: true })
+    expect(fake.client.report()).toEqual({ contacted: true, wrote: false })
   })
 
   for (const status of [400, 410, 500, 502, 503]) {
@@ -142,7 +142,7 @@ describe("other answers", () => {
   test("a read's JSON comes back as it is, and does not mark the session active", async () => {
     const fake = await fakeClient(() => jsonReply({ posts: [1, 2], title: "Hi" }))
     expect(await fake.client.get(URL_UNDER_TEST)).toEqual({ posts: [1, 2], title: "Hi" })
-    expect(fake.client.report()).toEqual({ contacted: true })
+    expect(fake.client.report()).toEqual({ contacted: true, wrote: false })
     expect(fake.server.requests).toHaveLength(1)
   })
 })

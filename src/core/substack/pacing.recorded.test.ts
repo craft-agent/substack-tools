@@ -8,10 +8,13 @@ const FINGERPRINT = "fp-a"
 const OTHER_FINGERPRINT = "fp-b"
 const NOW_ISO = iso(NOW)
 
-const CONTACTED: ClientReport = { contacted: true }
+/** A report that leaves `wrote` out: a call of kind `write` then did write, which `pacing.written.test.ts` varies. */
+type Report = Omit<ClientReport, "wrote">
 
-function record(state: PacingState, report: ClientReport, kind: CallKind = "read", fingerprint = FINGERPRINT) {
-  return recorded(state, kind, fingerprint, report, NOW)
+const CONTACTED: Report = { contacted: true }
+
+function record(state: PacingState, report: Report, kind: CallKind = "read", fingerprint = FINGERPRINT) {
+  return recorded(state, kind, fingerprint, { wrote: kind === "write", ...report }, NOW)
 }
 
 describe("recorded: counting", () => {

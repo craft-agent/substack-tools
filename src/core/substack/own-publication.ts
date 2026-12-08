@@ -1,6 +1,7 @@
 import { isRecord } from "../describe"
 import { ToolError } from "../errors"
-import type { SubstackClient } from "./client"
+import type { Profile, SubstackClient } from "./client"
+import { failure } from "./client-reply"
 import { clipCodePoints, oneLine } from "./clip"
 import { hostOrNull, publicationHost, substackHost } from "./publications"
 
@@ -141,6 +142,11 @@ export function publicationSummary({
   return { name, host, role }
 }
 
+/** The `<subdomain>.substack.com` host of `own`, whatever its own domain. */
+export function ownSubstackHost({ subdomain }: Pick<OwnPublication, "subdomain">): string {
+  return `${subdomain}.substack.com`
+}
+
 /**
  * Checks `publication` before anything is read: the host it names, or null
  * when it is left out. `invalid_argument` as `publicationHost` gives it.
@@ -158,8 +164,34 @@ export function namedPublication(publication: string | undefined): string | null
  * message says what was named. Failures of the profile pass through.
  */
 export async function ownPublication(client: SubstackClient, named: string | null): Promise<OwnPublication> {
-  const profile = await client.profile()
+  return ownPublicationOf(await client.profile(), named)
+}
+
+/** The account's own publication as `ownPublication` picks it, from a profile that was already read. */
+export function ownPublicationOf(profile: Profile, named: string | null): OwnPublication {
   const memberships = membershipsOf(profile)
   if (named !== null) return namedOwn(memberships, named).publication
   return primaryOwn(profile, memberships.filter(isOwn)).publication
+}
+
+/** The signed-in user's id, as the profile gives it: a positive safe integer, else `upstream_error`. */
+function userIdOf(profile: Profile): number {
+  if (!isPositiveInteger(profile.id)) {
+    throw failure("upstream_error", "unexpected_reply", "The profile did not say who is signed in.")
+  }
+  return profile.id
+}
+
+/**
+ * What a write needs of the account: its own publication (see `ownPublication`) and the id of the signed-in user,
+ * both from one profile request. The publication is picked first, so a publication that is not the account's own
+ * fails as it does for a read.
+ */
+export async function signedInPublication(
+  client: SubstackClient,
+  named: string | null,
+): Promise<{ own: OwnPublication; userId: number }> {
+  const profile = await client.profile()
+  const own = ownPublicationOf(profile, named)
+  return { own, userId: userIdOf(profile) }
 }

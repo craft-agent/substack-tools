@@ -58,6 +58,11 @@ changes nothing.
 - `info` is the draft with the fields `list` gives. `markdown` is its body
   as Markdown, `kept` counts the nodes carried whole in `substack-node` markers
   and `kept_types` names their types, in order, at most 50.
+- `revision` is the draft's state as a short hash (32 lowercase hex characters).
+  It changes whenever the title, subtitle, body, audience, email setting or
+  schedule does, and not when the draft is only saved again. A change to the
+  draft must name the `revision` of the `view` it started from, so keep it
+  beside the Markdown you read.
 - The Markdown is ordinary Markdown. Emphasis is sometimes written as `<strong>`,
   `<em>`, `<s>`, `<code>`, `<sub>` or `<sup>` tags, where Markdown's own marks
   cannot stand (beside Japanese brackets or punctuation); they mean the same.

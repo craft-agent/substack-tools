@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { isAbortError } from "../errors"
 import { createSubstackClient, MAX_REPLY_BYTES, REQUEST_TIMEOUT_MS } from "./client"
-import { CLOCK_START, closeFakeClients, fakeClient, fakeCookies, toolError } from "./client.testing"
+import { CLOCK_START, closeFakeClients, fakeClient, fakeCookies, timerDelays, toolError } from "./client.testing"
 import { rejected, refusingConnect, type FakeReply } from "./transport.testing"
 
 afterEach(closeFakeClients)
@@ -11,22 +11,6 @@ const URL_UNDER_TEST = "https://substack.com/api/v1/a"
 /** A call limit short enough for a test to wait out. */
 const SHORT_LIMIT_MS = 60
 
-/** The delays of every timer set while `run` runs, in order. */
-async function timerDelays(run: () => Promise<unknown>): Promise<number[]> {
-  const original = globalThis.setTimeout
-  const delays: number[] = []
-  globalThis.setTimeout = ((handler: () => void, ms?: number, ...args: unknown[]) => {
-    delays.push(ms ?? 0)
-    return original(handler, ms, ...args)
-  }) as typeof setTimeout
-  try {
-    await run()
-  } finally {
-    globalThis.setTimeout = original
-  }
-  return delays
-}
-
 describe("the call's time limit", () => {
   test("a deadline that has passed sends nothing and does not count as contacted", async () => {
     const fake = await fakeClient(undefined, { limitMs: 1000 })
@@ -35,7 +19,7 @@ describe("the call's time limit", () => {
     expect(error).toMatchObject({ code: "upstream_error", details: { reason: "timeout" } })
     expect(error.message).toContain("substack.com/api/v1/a")
     expect(fake.server.requests).toHaveLength(0)
-    expect(fake.client.report()).toEqual({ contacted: false })
+    expect(fake.client.report()).toEqual({ contacted: false, wrote: false })
   })
 
   test("a write and the profile check obey it too", async () => {
@@ -63,7 +47,7 @@ describe("the call's time limit", () => {
     expect(Date.now() - started).toBeLessThan(REQUEST_TIMEOUT_MS / 10)
     expect(error).toMatchObject({ code: "upstream_error", details: { reason: "timeout" } })
     expect(fake.server.requests).toHaveLength(1)
-    expect(fake.client.report()).toEqual({ contacted: true })
+    expect(fake.client.report()).toEqual({ contacted: true, wrote: false })
   })
 
   test("time that runs out between two hops stops the chain before the second request", async () => {
@@ -86,7 +70,7 @@ describe("what a failed transport is reported as", () => {
     const fake = await fakeClient(undefined, { base: await refusingConnect() })
     const error = await toolError(fake.client.get(URL_UNDER_TEST))
     expect(error).toMatchObject({ code: "upstream_error", details: { reason: "unreachable" } })
-    expect(fake.client.report()).toEqual({ contacted: false })
+    expect(fake.client.report()).toEqual({ contacted: false, wrote: false })
   })
 
   const BROKEN: readonly (readonly [string, FakeReply])[] = [
@@ -119,7 +103,7 @@ describe("what a failed transport is reported as", () => {
       },
     })
     expect(await toolError(fake.client.get(URL_UNDER_TEST))).toMatchObject({ code: "internal_error" })
-    expect(fake.client.report()).toEqual({ contacted: false })
+    expect(fake.client.report()).toEqual({ contacted: false, wrote: false })
   })
 
   test("a failure is not retried", async () => {
@@ -146,7 +130,7 @@ describe("cancellation", () => {
     const error = await rejected(fake.client.send("POST", URL_UNDER_TEST, {}))
     expect(isAbortError(error)).toBe(true)
     expect((error as Error).name).toBe("AbortError")
-    expect(fake.client.report().contacted).toBe(true)
+    expect(fake.client.report()).toMatchObject({ contacted: true, wrote: true })
   })
 })
 
@@ -163,7 +147,7 @@ describe("a name lookup", () => {
     const error = await toolError(client.get("https://news.example.com/api/v1/a"))
     expect(error).toMatchObject({ code: "upstream_error", details: { reason: "timeout" } })
     expect(error.message).toContain("news.example.com")
-    expect(client.report()).toEqual({ contacted: false })
+    expect(client.report()).toEqual({ contacted: false, wrote: false })
   })
 
   test("is abandoned when the call is cancelled", async () => {
@@ -177,7 +161,7 @@ describe("a name lookup", () => {
     })
     setTimeout(() => controller.abort(), SHORT_LIMIT_MS / 2)
     expect(isAbortError(await rejected(client.get("https://news.example.com/api/v1/a")))).toBe(true)
-    expect(client.report()).toEqual({ contacted: false })
+    expect(client.report()).toEqual({ contacted: false, wrote: false })
   })
 
   test("is not started once the call's time is up", async () => {

@@ -7,6 +7,8 @@ const PLUGIN = fileURLToPath(new URL("../dist/opencode.js", import.meta.url))
 const SERVER = fileURLToPath(new URL("../dist/mcp.js", import.meta.url))
 const DRAFT_TOOL = "substack_draft_read"
 const DRAFT_METHOD = "view"
+const WRITE_TOOLS = ["substack_draft_create", "substack_draft_update"]
+const PUBLISHING_SKILL = "substack-publishing"
 
 function expect(condition, message) {
   if (!condition) throw new Error(message)
@@ -21,6 +23,20 @@ async function mcpToolNames() {
   } finally {
     await client.close()
   }
+}
+
+/** The tool names and skill ids `plugin.setup` registers when the harness gives it `options`. */
+async function registeredWith(plugin, options) {
+  const tools = []
+  const skills = []
+  await plugin.setup({
+    options,
+    tool: { transform: async (callback) => callback({ add: (tool) => tools.push(tool.name) }) },
+    skill: { transform: async (callback) => callback({ add: (skill) => skills.push(skill.id) }) },
+    session: { get: async () => ({}) },
+    permission: { assert: async () => {} },
+  })
+  return { tools, skills }
 }
 
 try {
@@ -62,6 +78,18 @@ try {
     `Expected setup to offer ${DRAFT_TOOL} the method ${DRAFT_METHOD}, got ${JSON.stringify(draftMethods)}.`,
   )
   console.log(`setup gives ${DRAFT_TOOL} the methods ${draftMethods.join(", ")}.`)
+
+  const byDefault = await registeredWith(plugin, {})
+  const readOnly = await registeredWith(plugin, { read_only: true })
+  for (const tool of WRITE_TOOLS) {
+    expect(byDefault.tools.includes(tool), `Expected setup to register ${tool} by default.`)
+    expect(!readOnly.tools.includes(tool), `Expected read_only to leave out ${tool}.`)
+  }
+  expect(byDefault.skills.includes(PUBLISHING_SKILL), `Expected setup to register the skill ${PUBLISHING_SKILL}.`)
+  expect(!readOnly.skills.includes(PUBLISHING_SKILL), `Expected read_only to leave out the skill ${PUBLISHING_SKILL}.`)
+  console.log(
+    `setup registers ${WRITE_TOOLS.join(" and ")} and ${PUBLISHING_SKILL} by default, and none of them under read_only.`,
+  )
 
   const { tool } = await plugin.server({}, {})
   const served = Object.keys(tool).sort()

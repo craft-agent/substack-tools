@@ -32,7 +32,7 @@ describe("a 401 or 403 on a read or a write", () => {
       const error = await toolError(fake.client.get(POST_URL))
       expect(error).toMatchObject({ code: "forbidden", details: { status } })
       expect(error.message).toContain("x.substack.com/api/v1/posts/7")
-      expect(fake.client.report()).toEqual({ contacted: true, session: { active: true } })
+      expect(fake.client.report()).toEqual({ contacted: true, wrote: false, session: { active: true } })
       expect(fake.server.requests.map((request) => request.url)).toEqual([
         "/api/v1/posts/7",
         "/api/v1/user/profile/self",
@@ -46,6 +46,7 @@ describe("a 401 or 403 on a read or a write", () => {
       expect(error).toMatchObject({ code: "unauthenticated", details: { reason: "refused" } })
       expect(fake.client.report()).toEqual({
         contacted: true,
+        wrote: false,
         session: { active: false, error: `${status} from the profile endpoint` },
       })
     })
@@ -155,7 +156,7 @@ describe("profile()", () => {
   test("returns the user as Substack sent it and marks the session active", async () => {
     const fake = await serve({}, jsonReply({ id: "u-1", handle: "someone", extra: { a: [1] } }))
     expect(await fake.client.profile()).toEqual({ id: "u-1", handle: "someone", extra: { a: [1] } })
-    expect(fake.client.report()).toEqual({ contacted: true, session: { active: true } })
+    expect(fake.client.report()).toEqual({ contacted: true, wrote: false, session: { active: true } })
     expect(fake.server.requests[0]).toMatchObject({
       method: "GET",
       url: "/api/v1/user/profile/self",

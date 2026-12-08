@@ -38,7 +38,7 @@ describe("a read refused before it is sent", () => {
       expect(fake.server.requests).toHaveLength(0)
       expect(fake.server.connects).toHaveLength(0)
       expect(fake.lookup.calls).toEqual(looksUp ? [new URL(url).hostname] : [])
-      expect(fake.client.report()).toEqual({ contacted: false })
+      expect(fake.client.report()).toEqual({ contacted: false, wrote: false })
     })
   }
 

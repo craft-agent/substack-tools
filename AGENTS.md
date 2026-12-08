@@ -54,8 +54,9 @@ tagged `v<version>`; consumers pin a tag or the same npm version.
   `uncertain`**, never success or a plain failure: a wrong guess publishes
   twice, or emails twice.
 - **Only a write that risks nothing public names a target that can be
-  saved.** A new body, a change to a scheduled draft, a release and a Note
-  give `*`, so a stored answer never covers a write whose text is the risk.
+  saved.** A new body, a local image, a change to a scheduled draft, a
+  release and a Note give `*`, so a stored answer never covers a write whose
+  text is the risk or one that takes a file off the machine.
 - **Reads and writes stay in separate toolsets**, each with its own skill, so
   a caller under `read_only` is given no skill that describes a write.
 - **A read of any publication names it.** No argument left out and no

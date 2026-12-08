@@ -660,9 +660,10 @@ and every entry point checks them the same way.
   which one a tool guesses.
 - **The account read never contacts Substack.** It reports each label from
   its state: where its cookies come from, whether Substack refused them, a
-  running rate limit, the reads and writes used against the caps, and the one
-  command to run when something is wrong. A read that spent a request to
-  learn this would spend the budget it reports.
+  running rate limit, the reads and writes used against the caps, the writes
+  whose outcome is unknown, and the one command to run when something is
+  wrong. A read that spent a request to learn this would spend the budget it
+  reports.
 - **Signing in and removing a label are commands a person runs**, never
   tools: `login` and `remove` on the command line. An agent that could store
   or delete a session could replace the account it acts as.
@@ -733,6 +734,12 @@ and every entry point checks them the same way.
   recognise is `unauthenticated`; a rate limit is `rate_limited`, saying when
   it ends; a post or a draft that is not there is `not_found`; one the
   account may not see is `forbidden`; anything else is `upstream_error`.
+- **A request that changes something and may have arrived is `uncertain`.**
+  A server error, a redirect, a time-out or a break after the connection was
+  made, and an answer that is not JSON all leave open whether Substack acted.
+  A request Substack refused, or one that never left, keeps the code above.
+  Only the client knows how far one request got, so it is the client that
+  tells the two apart, for every write alike.
 - **A refused request is checked before it is called a refused session.** A
   401 or 403 on a post can mean only that the account has no access to that
   post, so the client asks the profile endpoint: the session is refused only
@@ -751,7 +758,10 @@ and every entry point checks them the same way.
 - **A tool call's requests are one call.** They run together under the
   label's lock and count once, as a read or as a write; the gap is kept
   between calls, not inside one. A write counts against the writes' cap, and
-  the read that draws its prompt counts as a read.
+  the read that draws its prompt counts as a read. So does a write that
+  stopped before it sent a request that changes something: its cap is checked
+  before it starts, and what it is counted as is decided by what it sent, so
+  a refusal costs no write.
 - **Past a cap or during a rate limit the call fails as `rate_limited`**,
   saying when to try again, without contacting Substack. A call that waited
   instead would hold the caller for an hour.
@@ -941,6 +951,13 @@ needs:
   whether it is published and when it is scheduled) and the hash of each
   image. A draft edited in the browser between the answer and the run fails
   the call as `stale`, with nothing written.
+- **A change to a draft names the draft it read.** Reading a draft gives its
+  `revision`, a hash of the same state the pin covers, and a tool that
+  changes a draft must be given it: the write reads the draft again and
+  fails as `stale`, with nothing sent, when its revision is another. The pin
+  is checked by the entry point, so it is missing wherever a prompt could
+  not be drawn in time and wherever the harness draws its own; the argument
+  is checked by the write itself, on every harness.
 - **What cannot work is refused before anything is sent**: a draft already
   published, a release of a draft without a title or text, publishing a
   draft that is scheduled, cancelling where nothing is scheduled. Each fails
@@ -951,12 +968,15 @@ needs:
   that is not scheduled, name the publication as their target, as
   `<label>/<subdomain>.substack.com`, so an "always" covers later ones on
   that publication. Cancelling a release names it too, under its own tool,
-  so approving drafts never cancels a release. A new body, any change to a
-  scheduled draft, a release and a Note give `*` as their target, which no
-  harness stores: each is asked every time, and its prompt names the
-  publication among its facts. A stored answer names where a write goes and
-  nothing of what it carries, so it must never cover a write whose text is
-  the risk.
+  so approving drafts never cancels a release. A new body for a draft that
+  exists, any change to a scheduled draft, any write that carries a local
+  image, a release and a Note give `*` as their target, which no harness
+  stores: each is asked every time, and its prompt names the publication
+  among its facts. A stored answer names where a write goes and nothing of
+  what it carries, so it must never cover a write whose text is the risk, or
+  one that takes a file off the machine. Targets are what a native plugin
+  stores an answer by; an MCP client stores its own by tool and is given no
+  target, which no tool can narrow.
 - **A write's outcome is never guessed.** A result says what Substack
   returned. A failure known to happen before anything changed (Substack
   refusing the request, a connection never made) throws its code. Every
@@ -971,7 +991,11 @@ needs:
   A write can take several (an image, then the draft); the label's `outbox/`
   holds a ledger of the steps, so a call that died without an answer is
   judged by how far it got. An image that may have been uploaded alone is
-  not a write that happened: no draft points at it.
+  not a write that happened: no draft points at it. The ledger names the
+  tool, the publication, the draft and the times, and nothing of a title, a
+  body or a file. A write that ended known is removed from it; one that
+  ended `uncertain`, or whose call died, stays for 30 days, and the account
+  read names it, since a call that died told nobody.
 - **A Note cannot be read back.** The tools read no Notes, so an uncertain
   Note says to look on Substack, and nothing more.
 
@@ -993,12 +1017,18 @@ needs:
   or folder marks it as a credential, a key or a local database (`.env`,
   `.ssh`, `.aws`, `.git`, a key file, …). One refused file refuses the
   whole write, before anything is requested.
-- **What is checked is what is uploaded.** Each file is opened without
-  following a link, checked again by its real path, and copied once into the
-  label's `outbox/`; every check reads the copy and the copy is uploaded, so
-  a file changed or swapped after the check is never the one that leaves.
-  The prompt names each file and pins its hash, and only a file the prompt
-  named is uploaded.
+- **What is checked is what is uploaded.** The run opens each file without
+  following a link, checks it again by its real path, and copies it once
+  into the label's `outbox/`; every check of the run reads the copy and the
+  copy is uploaded, so a file changed or swapped after the check is never
+  the one that leaves. The prompt names each file and pins its hash, read
+  from the file where it is: one approved call is resolved three times, and
+  three copies of twenty images would be made to show a name and a size.
+  Only a file the prompt named is uploaded, so a write with a local image is
+  asked every time (see "Writes").
+- **A new image is written as the editor writes one**: its width and height
+  are read from the copy's own bytes, and a file that does not give them is
+  refused.
 
 ## What the tools never read or write
 
