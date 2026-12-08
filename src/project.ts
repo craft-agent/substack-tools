@@ -21,6 +21,7 @@ export const PROJECT = {
     reads_per_hour: { type: "number", integer: true, min: 1, max: 120 },
     reads_per_day: { type: "number", integer: true, min: 1, max: 600 },
     writes_per_day: { type: "number", integer: true, min: 1, max: 50 },
+    upload_dirs: { type: "paths", max: 20 },
   } as Readonly<Record<string, OptionSpec>>,
   /** The environment variables the tools read besides the settings, which Codex forwards to the server after them. */
   toolVariables: ["XDG_STATE_HOME"] as readonly string[],

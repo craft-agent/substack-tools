@@ -55,11 +55,12 @@ class SettingsFlagsTest(unittest.TestCase):
 
 
 class OptionFlagsTest(unittest.TestCase):
-    def test_the_package_has_the_state_dir_and_pacing_options(self) -> None:
+    def test_the_package_has_the_state_dir_pacing_and_upload_options(self) -> None:
         self.assertEqual(
             list(project.OPTIONS),
-            ["state_dir", "call_gap_seconds", "reads_per_hour", "reads_per_day", "writes_per_day"],
+            ["state_dir", "call_gap_seconds", "reads_per_hour", "reads_per_day", "writes_per_day", "upload_dirs"],
         )
+        self.assertEqual(project.OPTIONS["upload_dirs"], {"type": "paths", "max": 20})
 
     def test_each_kind_becomes_a_flag(self) -> None:
         options = {"note_text": "text", "note_pinned": "boolean", "note_count": "number", "note_tags": "list"}

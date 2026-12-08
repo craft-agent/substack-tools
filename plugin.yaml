@@ -41,6 +41,9 @@ config_schema:
   writes_per_day:
     type: int
     description: The most writes to Substack by one account in 24 hours; default 20, 1 to 50.
+  upload_dirs:
+    type: list
+    description: The directories a draft's local images may come from, at most 20; default the call's working directory.
   tools:
     type: list
     description: Single tools to add by id, whatever their toolset.
