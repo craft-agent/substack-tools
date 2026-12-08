@@ -26,6 +26,16 @@ export function listArgs(parts: Record<string, unknown> = {}): DraftReadInput {
   return draftReadInput.parse({ method: "list", ...parts })
 }
 
+/** The draft `id` of `ann`, as the request is written. */
+export function viewUrl(id: number): string {
+  return `${DRAFTS}/${id}`
+}
+
+/** The tool's arguments for `view` as a harness would send them, checked by the input schema. */
+export function viewArgs(parts: Record<string, unknown> = {}): DraftReadInput {
+  return draftReadInput.parse({ method: "view", draft: "7", ...parts })
+}
+
 /** The tool's arguments for `prepublish` as a harness would send them, checked by the input schema. */
 export function prepublishArgs(parts: Record<string, unknown> = {}): DraftReadInput {
   return draftReadInput.parse({ method: "prepublish", draft: "7", ...parts })
@@ -57,6 +67,14 @@ export function draftItem(id: number, parts: Record<string, unknown> = {}): Reco
     reaction_count: 0,
     ...parts,
   }
+}
+
+/**
+ * A reply of one draft: `draftItem` with `body` as its `draft_body`, exactly as
+ * given (Substack sends a document as a JSON string). `parts` replace or add keys.
+ */
+export function draftReply(id: number, body: unknown, parts: Record<string, unknown> = {}): Record<string, unknown> {
+  return draftItem(id, { draft_body: body, ...parts })
 }
 
 /** A reply of the drafts as measured: `posts` and the paging fields; `parts` replace or add keys. */

@@ -5,5 +5,5 @@ import type { DraftReadInput } from "./schemas"
 export const { refuseForeignArguments, requireArgument } = argumentRules<DraftReadInput>({
   names: ["method", "account", "publication", "limit", "cursor", "draft"],
   shared: ["method", "account", "publication"],
-  methods: { list: ["limit", "cursor"], prepublish: ["draft"] },
+  methods: { list: ["limit", "cursor"], view: ["draft"], prepublish: ["draft"] },
 })

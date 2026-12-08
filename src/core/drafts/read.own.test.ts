@@ -5,15 +5,19 @@ import { toolError } from "../substack/client.testing"
 import { membership, ownCall, ownMembership, ownProfile, profileWith } from "../substack/own-publication.testing"
 import {
   API,
+  draftReply,
   draftsReply,
   FIRST_PAGE,
   listArgs,
   prepublishArgs,
   prepublishReply,
   prepublishUrl,
+  viewArgs,
+  viewUrl,
 } from "./drafts.testing"
 import { readDrafts } from "./list"
 import { readPrepublish } from "./prepublish"
+import { readDraft } from "./view"
 
 /** Each method with what it reads, the request it makes after the profile, and what a call of it answers. */
 const METHODS = [
@@ -25,6 +29,7 @@ const METHODS = [
     args: prepublishArgs,
     reply: () => prepublishReply(),
   },
+  { method: "view", request: viewUrl(7), read: readDraft, args: viewArgs, reply: () => draftReply(7, null) },
 ] as const
 
 /** Runs a method against `call`. */

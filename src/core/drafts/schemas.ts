@@ -3,13 +3,16 @@ import { publicationSchema } from "../publication/schemas"
 import { accountArgument, accountResult, cursorArgument, cursorResult, limitArgument } from "../substack/page"
 
 /** The methods of the drafts read. */
-export const DRAFT_METHODS = ["list", "prepublish"] as const
+export const DRAFT_METHODS = ["list", "view", "prepublish"] as const
 
 /** The drafts a `list` page holds when `limit` is left out. */
 export const DEFAULT_DRAFT_LIMIT = 20
 
 /** The most drafts a `list` page may be asked for. */
 export const MAX_DRAFT_LIMIT = 50
+
+/** The most entries `kept_types` of `view` holds. */
+export const MAX_KEPT_TYPES = 50
 
 /** The longest `publication` the schema takes, in characters. */
 const MAX_PUBLICATION_LENGTH = 300
@@ -18,13 +21,14 @@ const MAX_PUBLICATION_LENGTH = 300
 const MAX_DRAFT_LENGTH = 20
 
 const LIST = "Method `list`: "
+const VIEW = "Method `view`: "
 const PREPUBLISH = "Method `prepublish`: "
 
 export const draftReadInput = z.strictObject({
   method: z
     .enum(DRAFT_METHODS)
     .describe(
-      "What to read: `list`, the account's drafts with what each carries; `prepublish`, Substack's own checks of one draft.",
+      "What to read: `list`, the account's drafts with what each carries; `view`, one draft with its body as Markdown; `prepublish`, Substack's own checks of one draft.",
     ),
   account: accountArgument(),
   publication: z
@@ -40,7 +44,7 @@ export const draftReadInput = z.strictObject({
     .string()
     .max(MAX_DRAFT_LENGTH)
     .optional()
-    .describe("Method `prepublish`, required: the draft's id, as digits."),
+    .describe("Methods `view` and `prepublish`, required: the draft's id, as digits."),
 })
 
 /** One draft; a field Substack does not give is null. */
@@ -86,6 +90,27 @@ export const draftReadOutput = z.object({
   note: z.string(),
   drafts: z.array(draftSchema).optional().describe(`${LIST}the page of drafts.`),
   cursor: cursorResult.optional().describe(`${LIST}the \`cursor\` of the next page, null when there is no more.`),
+  info: draftSchema.optional().describe(`${VIEW}the draft, with the fields \`list\` gives.`),
+  markdown: z
+    .string()
+    .optional()
+    .describe(
+      `${VIEW}the draft's body as Markdown. Comments of the form \`<!-- substack-node:v1 … -->\` and \`<!-- substack-attrs:v1 … -->\` are markers that carry what Markdown cannot say; they belong to the body.`,
+    ),
+  omitted_blocks: z
+    .number()
+    .int()
+    .optional()
+    .describe(`${VIEW}how many blocks at the end of the body were left out of \`markdown\`; 0 when none were.`),
+  kept: z
+    .number()
+    .int()
+    .optional()
+    .describe(`${VIEW}how many nodes of the whole body \`markdown\` carries in \`substack-node\` markers.`),
+  kept_types: z
+    .array(z.string())
+    .optional()
+    .describe(`${VIEW}the type of each node counted by \`kept\`, in order; at most ${MAX_KEPT_TYPES}.`),
   draft: z.number().int().optional().describe(`${PREPUBLISH}the id of the draft that was checked.`),
   errors: z
     .array(checkSchema)
@@ -98,7 +123,9 @@ export const draftReadOutput = z.object({
   clipped: z
     .array(z.string())
     .optional()
-    .describe(`${PREPUBLISH}"errors" and "suggestions" when a list was cut or a text in it was.`),
+    .describe(
+      `${PREPUBLISH}"errors" and "suggestions" when a list was cut or a text in it was. ${VIEW}"markdown" when blocks were left out and "kept_types" when that list was cut or an entry was.`,
+    ),
 })
 
 export type DraftReadInput = z.infer<typeof draftReadInput>
@@ -115,6 +142,11 @@ type CommonFields = "account" | "note" | "publication"
 
 /** The result of `list`: the fields of `DraftReadOutput` it always gives. */
 export type ListOutput = Required<Pick<DraftReadOutput, CommonFields | "drafts" | "cursor">> & { method: "list" }
+
+/** The result of `view`: the fields of `DraftReadOutput` it always gives. */
+export type ViewOutput = Required<
+  Pick<DraftReadOutput, CommonFields | "info" | "markdown" | "omitted_blocks" | "kept" | "kept_types" | "clipped">
+> & { method: "view" }
 
 /** The result of `prepublish`: the fields of `DraftReadOutput` it always gives. */
 export type PrepublishOutput = Required<
