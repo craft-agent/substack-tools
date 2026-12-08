@@ -10,9 +10,9 @@ registers.
 On by default. Reports each account set up from local state alone: it never
 contacts Substack and returns nothing of the cookies.
 
-| Tool                    | What it does                                                                       | Class |
-| ----------------------- | ---------------------------------------------------------------------------------- | ----- |
-| `substack_account_read` | report each account's cookies, remembered refusal, rate limit, usage and next step | read  |
+| Tool                    | What it does                                                                                                        | Class |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- | ----- |
+| `substack_account_read` | report each account's cookies, remembered refusal, rate limit, usage, writes whose outcome is unknown and next step | read  |
 
 ## Posts (`posts`)
 

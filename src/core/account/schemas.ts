@@ -1,5 +1,6 @@
 import { z } from "zod"
 import type { CookieSource } from "../substack/cookies"
+import type { UnsettledWrite } from "../substack/outbox-read"
 
 /** What a label's cookies are like, as far as its variable or file tells. */
 export type CookieStatus = "available" | "missing" | "invalid" | "unreadable"
@@ -23,6 +24,16 @@ const usageSchema = z.object({
   writes_per_day: z.number(),
 })
 
+const unsettledWriteSchema = z.object({
+  tool: z.string(),
+  publication: z.string(),
+  draft: z.number().nullable(),
+  step: z.string(),
+  status: z.enum(["uncertain", "unanswered"] satisfies UnsettledWrite["status"][]),
+  started: z.string(),
+  at: z.string(),
+})
+
 export const accountSchema = z.object({
   account: z.string(),
   cookies: z.object({
@@ -32,6 +43,8 @@ export const accountSchema = z.object({
   refused: z.object({ at: z.string(), error: z.string().nullable() }).nullable(),
   rate_limited_until: z.string().nullable(),
   usage: usageSchema,
+  unsettled_writes: z.array(unsettledWriteSchema),
+  unsettled_writes_total: z.number(),
   health: z.enum(HEALTHS),
   reasons: z.array(z.string()),
   action: z.enum(ACTIONS).nullable(),

@@ -3,6 +3,7 @@ import { isToolError } from "../errors"
 import { cookieVariable, readCookies, type CookieSource } from "../substack/cookies"
 import type { LabelPaths } from "../substack/labels"
 import { maskText } from "../substack/mask"
+import { readUnsettledWrites, type UnsettledWrite } from "../substack/outbox-read"
 import { EMPTY_PACING_STATE, readPacingState, type PacingState, type Refusal } from "../substack/pacing-state"
 import type { ToolRuntime } from "../runtime"
 import type { CookieStatus } from "./schemas"
@@ -62,6 +63,18 @@ export async function readPacingReport(paths: LabelPaths): Promise<PacingReport>
     return { state: await readPacingState(paths), error: null }
   } catch (error) {
     return { state: EMPTY_PACING_STATE, error: error instanceof Error ? error : new Error(String(error)) }
+  }
+}
+
+/** The writes of the label whose outcome is unknown at `now`; an outbox that cannot be read is reported as none, since it must not fail the read. */
+export async function readUnsettledReport(
+  paths: LabelPaths,
+  now: number,
+): Promise<{ writes: UnsettledWrite[]; total: number }> {
+  try {
+    return await readUnsettledWrites(paths, now)
+  } catch {
+    return { writes: [], total: 0 }
   }
 }
 

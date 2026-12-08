@@ -20,6 +20,8 @@ const READY_ROW: AccountRow = {
     writes_last_day: 0,
     writes_per_day: 20,
   },
+  unsettled_writes: [],
+  unsettled_writes_total: 0,
   health: "ready",
   reasons: [],
   action: null,
