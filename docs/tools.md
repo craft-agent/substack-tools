@@ -44,6 +44,17 @@ counted against the account's pacing, however many requests it takes.
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | `substack_publication_read` | list the account's published posts, newest first, with each post's numbers (`published`); read the publication's numbers (`stats`) | read  |
 
+## Drafts (`drafts`)
+
+On by default. Reads the drafts of the account's own publication, its primary
+one or the one named, which the account must be admin of, and Substack's own
+pre-publish checks of one draft. It writes nothing. Each call is one read
+counted against the account's pacing, however many requests it takes.
+
+| Tool                  | What it does                                                                                                                          | Class |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `substack_draft_read` | list the account's drafts, paged (`list`); read Substack's pre-publish checks of one draft, `errors` and `suggestions` (`prepublish`) | read  |
+
 ## Grants (`grants`)
 
 Off by default. Delegates bounded writes for jobs where no person can answer;
