@@ -9,7 +9,7 @@ const EXIT_USAGE = 2
 const UNKNOWN_TOOL = "unknown_nonexistent_read"
 const DRAFT_TOOL = "substack_draft_read"
 const DRAFT_METHOD = "view"
-const CREATE_TOOL = "substack_draft_create"
+const WRITE_TOOLS = ["substack_draft_create", "substack_draft_update"]
 
 /** The tool names the server lists when it is started with `args`. */
 async function toolNames(args) {
@@ -22,12 +22,14 @@ async function toolNames(args) {
   }
 }
 
-async function listsTheCreateToolUnlessReadOnly() {
+async function listsTheWriteToolsUnlessReadOnly() {
   const names = await toolNames([])
-  if (!names.includes(CREATE_TOOL)) throw new Error(`Expected ${CREATE_TOOL} to be listed, got ${names.join(", ")}.`)
   const readOnly = await toolNames(["--read-only"])
-  if (readOnly.includes(CREATE_TOOL)) throw new Error(`Expected ${CREATE_TOOL} to be left out by --read-only.`)
-  console.log(`${CREATE_TOOL} is listed by default and left out by --read-only.`)
+  for (const tool of WRITE_TOOLS) {
+    if (!names.includes(tool)) throw new Error(`Expected ${tool} to be listed, got ${names.join(", ")}.`)
+    if (readOnly.includes(tool)) throw new Error(`Expected ${tool} to be left out by --read-only.`)
+    console.log(`${tool} is listed by default and left out by --read-only.`)
+  }
 }
 
 async function listTools() {
@@ -69,7 +71,7 @@ function rejectsBadSettings() {
 
 try {
   await listTools()
-  await listsTheCreateToolUnlessReadOnly()
+  await listsTheWriteToolsUnlessReadOnly()
   rejectsBadSettings()
 } catch (error) {
   console.error(error)

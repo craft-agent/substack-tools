@@ -1,6 +1,7 @@
 import { substackAccountRead } from "./core/account/read"
 import { substackDraftCreate } from "./core/drafts/create"
 import { substackDraftRead } from "./core/drafts/read"
+import { substackDraftUpdate } from "./core/drafts/update"
 import { substackInboxRead } from "./core/inbox/read"
 import { substackPostRead } from "./core/posts/read"
 import { substackPublicationRead } from "./core/publication/read"
@@ -14,4 +15,5 @@ export const ALL_TOOLS: ToolSpec[] = [
   substackPublicationRead,
   substackDraftRead,
   substackDraftCreate,
+  substackDraftUpdate,
 ]
