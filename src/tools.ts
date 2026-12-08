@@ -1,7 +1,8 @@
 import { substackAccountRead } from "./core/account/read"
 import { substackInboxRead } from "./core/inbox/read"
 import { substackPostRead } from "./core/posts/read"
+import { substackPublicationRead } from "./core/publication/read"
 import type { ToolSpec } from "./core"
 
 /** Every tool spec of the package; entry points register their tools from this list. */
-export const ALL_TOOLS: ToolSpec[] = [substackAccountRead, substackPostRead, substackInboxRead]
+export const ALL_TOOLS: ToolSpec[] = [substackAccountRead, substackPostRead, substackInboxRead, substackPublicationRead]

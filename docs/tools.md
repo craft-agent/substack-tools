@@ -33,6 +33,17 @@ account's pacing.
 | --------------------- | --------------------------------------------------------------------------------------- | ----- |
 | `substack_inbox_read` | read one page of the account's inbox, with the name and host of each post's publication | read  |
 
+## Publication (`publication`)
+
+On by default. Reads the account's own publication, its primary one or the one
+named, which the account must be admin of: its published posts with their
+numbers, paged, and the publication's own numbers. Each call is one read
+counted against the account's pacing, however many requests it takes.
+
+| Tool                        | What it does                                                                                                                       | Class |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `substack_publication_read` | list the account's published posts, newest first, with each post's numbers (`published`); read the publication's numbers (`stats`) | read  |
+
 ## Grants (`grants`)
 
 Off by default. Delegates bounded writes for jobs where no person can answer;

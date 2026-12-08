@@ -10,6 +10,7 @@ provides_tools:
   - substack_grant_revoke
   - substack_inbox_read
   - substack_post_read
+  - substack_publication_read
 provides_hooks:
   - pre_tool_call
 config_schema:
