@@ -7,6 +7,8 @@ import { PLUGIN_NAME } from "./package-name.mjs"
 const SERVER = fileURLToPath(new URL("../dist/mcp.js", import.meta.url))
 const EXIT_USAGE = 2
 const UNKNOWN_TOOL = "unknown_nonexistent_read"
+const DRAFT_TOOL = "substack_draft_read"
+const DRAFT_METHOD = "view"
 
 async function listTools() {
   const client = new Client({ name: "smoke", version: "0.0.0" })
@@ -17,6 +19,12 @@ async function listTools() {
       throw new Error(`Expected the server to be named ${PLUGIN_NAME}, got ${serverName}.`)
     const { tools } = await client.listTools()
     console.log(`The MCP server ${serverName} lists ${tools.length} tools.`)
+
+    const methods = tools.find((tool) => tool.name === DRAFT_TOOL)?.inputSchema.properties?.method?.enum
+    if (!Array.isArray(methods) || !methods.includes(DRAFT_METHOD)) {
+      throw new Error(`Expected ${DRAFT_TOOL} to offer the method ${DRAFT_METHOD}, got ${JSON.stringify(methods)}.`)
+    }
+    console.log(`${DRAFT_TOOL} lists the methods ${methods.join(", ")}.`)
 
     const result = await client.callTool({ name: UNKNOWN_TOOL })
     const [block] = result.content

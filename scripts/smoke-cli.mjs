@@ -8,6 +8,8 @@ const SERVER = fileURLToPath(new URL("../dist/mcp.js", import.meta.url))
 const EXIT_FAILED = 1
 const EXIT_USAGE = 2
 const UNKNOWN_TOOL = "unknown_nonexistent_read"
+const DRAFT_TOOL = "substack_draft_read"
+const DRAFT_METHOD = "view"
 
 function expect(condition, message) {
   if (!condition) throw new Error(message)
@@ -49,6 +51,17 @@ async function listsTheServersTools() {
   }
 }
 
+function listsTheDraftMethods() {
+  const run = cli(["list"])
+  expect(run.status === 0, `Expected exit 0 for list, got ${run.status}: ${run.stderr}`)
+  const methods = JSON.parse(run.stdout).find((tool) => tool.id === DRAFT_TOOL)?.input_schema.properties?.method?.enum
+  expect(
+    Array.isArray(methods) && methods.includes(DRAFT_METHOD),
+    `Expected ${DRAFT_TOOL} to offer the method ${DRAFT_METHOD}, got ${JSON.stringify(methods)}.`,
+  )
+  console.log(`list gives ${DRAFT_TOOL} the methods ${methods.join(", ")}.`)
+}
+
 function rejectsAnUnknownTool() {
   const run = cli(["run", UNKNOWN_TOOL, "--cwd", process.cwd()], "{}")
   const code = JSON.parse(run.stdout).error?.code
@@ -68,6 +81,7 @@ function rejectsConfirm() {
 
 try {
   await listsTheServersTools()
+  listsTheDraftMethods()
   rejectsAnUnknownTool()
   rejectsConfirm()
 } catch (error) {
