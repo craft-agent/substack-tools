@@ -3,10 +3,13 @@ import type { FakeWrite } from "../substack/call.testing"
 import { idOf, ledgerOf, ledgerStep, leftover } from "../substack/outbox.testing"
 import { ownCall, ownProfile } from "../substack/own-publication.testing"
 import { ago, iso, MINUTE_MS } from "../substack/pacing.testing"
+import type { PacedFixture } from "../substack/paced-call.testing"
 import { createFixture, type CreateFixture } from "./create.testing"
 import { API, prepublishReply, prepublishUrl, viewUrl } from "./drafts.testing"
 import { draftPublishInput, DRAFT_PUBLISH_ID, type DraftPublishInput } from "./publish-schemas"
-import { DRAFT_ID, existingDraft, OLD_REVISION } from "./update.testing"
+import { draftRevision } from "./revision"
+import { draftUnscheduleInput, type DraftUnscheduleInput } from "./unschedule-schemas"
+import { DRAFT_ID, existingDraft, OLD_REVISION, scheduledDraft } from "./update.testing"
 
 /** Fixtures the release tests share, beside the update's: a draft that can be published, and what Substack answers around it. */
 
@@ -14,8 +17,20 @@ import { DRAFT_ID, existingDraft, OLD_REVISION } from "./update.testing"
 export const SUMMARY_URL = `${API}/publish-dashboard/summary`
 export const PUBLISH_URL = `${API}/drafts/${DRAFT_ID}/publish`
 
+/** The request that cancels the draft's release, as it is written. */
+export const UNSCHEDULE_URL = `${API}/drafts/${DRAFT_ID}/scheduled_release`
+
 /** The reads a publication makes before it sends anything, in order: the profile, the draft and Substack's own checks of it. */
 export const PUBLISH_READS = [PROFILE_URL, viewUrl(DRAFT_ID), prepublishUrl(DRAFT_ID)]
+
+/** The reads a cancellation makes before it sends anything, in order: the profile and the draft. */
+export const UNSCHEDULE_READS = [PROFILE_URL, viewUrl(DRAFT_ID)]
+
+/** When `scheduledDraft()` is to be released, as Substack gives it. */
+export const SCHEDULED_AT = "2026-12-20T08:00:00.000Z"
+
+/** The revision of `scheduledDraft()`, which is another than `OLD_REVISION`: a release is part of the state. */
+export const SCHEDULED_REVISION = draftRevision(scheduledDraft(SCHEDULED_AT))
 
 /** How many email subscribers the fake summary says the publication has. */
 export const SUBSCRIBERS = 4200
@@ -39,6 +54,11 @@ export function publishArgs(parts: Record<string, unknown> = {}): DraftPublishIn
   return draftPublishInput.parse({ draft: String(DRAFT_ID), revision: OLD_REVISION, send_email: true, ...parts })
 }
 
+/** The tool's arguments for a cancellation as a harness would send them, checked by the input schema; the scheduled draft is named unless `parts` say otherwise. */
+export function unscheduleArgs(parts: Record<string, unknown> = {}): DraftUnscheduleInput {
+  return draftUnscheduleInput.parse({ draft: String(DRAFT_ID), revision: SCHEDULED_REVISION, ...parts })
+}
+
 /** What the fake answers besides the defaults. */
 export type ReleaseAnswers = {
   /** The draft, asked at every read of it; `existingDraft()` by default. */
@@ -49,14 +69,38 @@ export type ReleaseAnswers = {
   summary?: () => unknown
   /** The reply to the request that publishes; `publishedPost()` by default. */
   publish?: (request: FakeWrite) => unknown
+  /** The reply to the request that cancels the release; `null` by default, since Substack's reply is not known. */
+  unschedule?: (request: FakeWrite) => unknown
   /** The profile; an admin of `ann` whose user id is 7 by default. */
   profile?: unknown
+}
+
+/**
+ * The answers of a draft that is `before()` until the request that cancels its release is sent (`scheduledDraft()` by
+ * default), and `after()` from then on, even when that request fails; `unschedule` is the reply to the request, `null`
+ * by default.
+ */
+export function cancelledAnswers(
+  after: () => unknown,
+  unschedule: (request: FakeWrite) => unknown = () => null,
+  before: () => unknown = () => scheduledDraft(SCHEDULED_AT),
+): ReleaseAnswers {
+  let sent = false
+  return {
+    draft: () => (sent ? after() : before()),
+    unschedule: (request) => {
+      sent = true
+      return unschedule(request)
+    },
+  }
 }
 
 /** A create fixture whose fake call answers every read a release makes and records the requests that change something. */
 export type ReleaseFixture = CreateFixture & {
   /** The requests that publish, in order. */
   publishes(): FakeWrite[]
+  /** The requests that cancel a release, in order. */
+  unschedules(): FakeWrite[]
 }
 
 /** A temporary place to publish a draft from: the create's fixture, answering as `answers` say. */
@@ -67,6 +111,10 @@ export async function releaseFixture(answers: ReleaseAnswers = {}): Promise<Rele
     [prepublishUrl(DRAFT_ID)]: answers.prepublish ?? (() => prepublishReply()),
     [SUMMARY_URL]: answers.summary ?? (() => ({ totalEmail: SUBSCRIBERS })),
   }
+  const writes: Record<string, (request: FakeWrite) => unknown> = {
+    [`POST ${PUBLISH_URL}`]: answers.publish ?? (() => publishedPost()),
+    [`DELETE ${UNSCHEDULE_URL}`]: answers.unschedule ?? (() => null),
+  }
   const call = ownCall(
     (url) => {
       const answer = reads[String(url)]
@@ -75,25 +123,44 @@ export async function releaseFixture(answers: ReleaseAnswers = {}): Promise<Rele
     },
     answers.profile ?? ownProfile(),
     "default",
-    { outbox: fixture.outbox.outbox, write: answers.publish ?? (() => publishedPost()) },
+    {
+      outbox: fixture.outbox.outbox,
+      write: (request) => {
+        const answer = writes[`${request.method} ${request.url.href}`]
+        if (answer === undefined) {
+          throw new Error(`The fake was not told to answer ${request.method} ${request.url.href}.`)
+        }
+        return answer(request)
+      },
+    },
   )
-  return { ...fixture, call, publishes: () => call.writes }
+  return {
+    ...fixture,
+    call,
+    publishes: () => call.writes.filter(({ method }) => method === "POST"),
+    unschedules: () => call.writes.filter(({ method }) => method === "DELETE"),
+  }
+}
+
+/** What the fake server of a paced fixture saw, as method and path. */
+export function seen(fixture: PacedFixture): string[] {
+  return fixture.server.requests.map((request) => `${request.method} ${request.url}`)
 }
 
 /**
  * Leaves the ledger of an earlier publish of the draft whose outcome is unknown, as a call that died would have: the
- * `n`th, whose step was sent `n` minutes before the fixture's moment. `parts` replace the draft or the tool.
+ * `n`th, whose step was sent `n` minutes before the fixture's moment. `parts` replace the draft, the tool or the step's name.
  */
 export async function leaveUnsettled(
   { outbox }: Pick<CreateFixture, "outbox">,
   n = 1,
-  parts: { tool?: string; draft?: number } = {},
+  parts: { tool?: string; draft?: number; step?: string } = {},
 ): Promise<void> {
-  const { tool = DRAFT_PUBLISH_ID, draft = DRAFT_ID } = parts
+  const { tool = DRAFT_PUBLISH_ID, draft = DRAFT_ID, step = "publish" } = parts
   const at = iso(ago(n * MINUTE_MS))
   await leftover(
     outbox.paths,
     idOf(n),
-    ledgerOf([ledgerStep({ step: "publish", at })], { tool, draft, publication: "ann.substack.com", started: at }),
+    ledgerOf([ledgerStep({ step, at })], { tool, draft, publication: "ann.substack.com", started: at }),
   )
 }
