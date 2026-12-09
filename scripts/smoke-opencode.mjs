@@ -13,8 +13,10 @@ const WRITE_TOOLS = [
   "substack_draft_publish",
   "substack_draft_schedule",
   "substack_draft_unschedule",
+  "substack_note_create",
 ]
 const PUBLISHING_SKILL = "substack-publishing"
+const NOTES_SKILL = "substack-notes"
 
 function expect(condition, message) {
   if (!condition) throw new Error(message)
@@ -91,10 +93,12 @@ try {
     expect(byDefault.tools.includes(tool), `Expected setup to register ${tool} by default.`)
     expect(!readOnly.tools.includes(tool), `Expected read_only to leave out ${tool}.`)
   }
-  expect(byDefault.skills.includes(PUBLISHING_SKILL), `Expected setup to register the skill ${PUBLISHING_SKILL}.`)
-  expect(!readOnly.skills.includes(PUBLISHING_SKILL), `Expected read_only to leave out the skill ${PUBLISHING_SKILL}.`)
+  for (const skill of [PUBLISHING_SKILL, NOTES_SKILL]) {
+    expect(byDefault.skills.includes(skill), `Expected setup to register the skill ${skill}.`)
+    expect(!readOnly.skills.includes(skill), `Expected read_only to leave out the skill ${skill}.`)
+  }
   console.log(
-    `setup registers ${WRITE_TOOLS.join(" and ")} and ${PUBLISHING_SKILL} by default, and none of them under read_only.`,
+    `setup registers ${WRITE_TOOLS.join(" and ")}, ${PUBLISHING_SKILL} and ${NOTES_SKILL} by default, and none of them under read_only.`,
   )
 
   const { tool } = await plugin.server({}, {})

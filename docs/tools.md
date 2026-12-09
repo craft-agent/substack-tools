@@ -74,6 +74,19 @@ has looked.
 | `substack_draft_publish`    | publish a draft now, given its `revision` and whether to email subscribers (`send_email`, never defaulted); public at once and not undoable; a scheduled draft, one with no title or text, or one Substack's own check names an error for is refused                                                                                                                      | administrative |
 | `substack_draft_schedule`   | schedule the release of a draft at a time with a UTC offset (`at`, 5 minutes to a year ahead), given its `revision` and whether to email subscribers (`send_email`, never defaulted); the call reads the draft once afterwards and says whether it shows the release as asked (`shown`); a draft that is published, already scheduled, or has no title or text is refused | administrative |
 
+## Notes (`notes`)
+
+On by default; `read_only` leaves it out. Posts to the account's own profile and
+needs no publication. Every call asks the person first, shows the Note as it will
+be sent, and counts as one write against the account's daily cap. Nothing is
+retried: a write that may have reached Substack fails as `uncertain`, and is not
+repeated before a person has looked. No tool reads a Note back, edits it or
+deletes it.
+
+| Tool                   | What it does                                                                                                                                                                                                                                             | Class          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `substack_note_create` | post a Note, a short public text of at most 5,000 characters: plain text, one paragraph a line, a bare address as a link, Markdown posted as written; public at once and not undoable here; no image, link attachment or reply; an empty text is refused | administrative |
+
 ## Grants (`grants`)
 
 Off by default. Delegates bounded writes for jobs where no person can answer;
