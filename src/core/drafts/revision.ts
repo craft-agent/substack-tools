@@ -25,7 +25,7 @@ export function canonicalBody(raw: unknown): string {
 }
 
 /** The `trigger_at` of each schedule of a draft that has one as text, sorted. */
-function scheduledTimes(schedules: unknown): string[] {
+export function scheduledTimes(schedules: unknown): string[] {
   if (!Array.isArray(schedules)) return []
   const times = (schedules as unknown[]).flatMap((schedule) =>
     isRecord(schedule) && typeof schedule.trigger_at === "string" ? [schedule.trigger_at] : [],
