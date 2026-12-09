@@ -29,7 +29,8 @@ const IDENTIFIER_KEY = "identifier"
 /** One list of checks as a result keeps it, and whether it was cut. */
 type Checks = { checks: Check[]; cut: boolean }
 
-function unexpectedReply(): ToolError {
+/** The error of checks that did not come back as an object. */
+export function unexpectedChecks(): ToolError {
   return failure("upstream_error", "unexpected_reply", "The checks of the draft did not come back as an object.")
 }
 
@@ -64,7 +65,7 @@ function shapeCheck(entry: unknown): { check: Check; cut: boolean } | null {
 }
 
 /** The checks of one list in the reply, at most `MAX_CHECKS`; a list that is absent or not a list gives none. */
-function checksOf(value: unknown): Checks {
+export function checksOf(value: unknown): Checks {
   const shaped = (Array.isArray(value) ? (value as unknown[]) : []).flatMap((entry) => shapeCheck(entry) ?? [])
   const kept = shaped.slice(0, MAX_CHECKS)
   return { checks: kept.map(({ check }) => check), cut: shaped.length > MAX_CHECKS || kept.some(({ cut }) => cut) }
@@ -86,7 +87,7 @@ export async function readPrepublish(args: DraftReadInput, call: SubstackCall): 
     return { own, reply }
   })
   const { own, reply } = result
-  if (!isRecord(reply)) throw unexpectedReply()
+  if (!isRecord(reply)) throw unexpectedChecks()
   const errors = checksOf(reply.errors)
   const suggestions = checksOf(reply.suggestions)
   return {
