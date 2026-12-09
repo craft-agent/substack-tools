@@ -66,10 +66,11 @@ write against the account's daily cap. Nothing is retried: a write that may
 have reached Substack fails as `uncertain`, and is not repeated before a person
 has looked.
 
-| Tool                    | What it does                                                                                                                                           | Class     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| `substack_draft_create` | create a private draft from a title, a subtitle, an audience and a Markdown body, uploading the local images it names; it publishes and emails nothing | add       |
-| `substack_draft_update` | change the title, subtitle, body or audience of a draft, given the `revision` that `substack_draft_read` `view` gave it; a published post is refused   | overwrite |
+| Tool                     | What it does                                                                                                                                                                                                                                         | Class          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `substack_draft_create`  | create a private draft from a title, a subtitle, an audience and a Markdown body, uploading the local images it names; it publishes and emails nothing                                                                                               | add            |
+| `substack_draft_update`  | change the title, subtitle, body or audience of a draft, given the `revision` that `substack_draft_read` `view` gave it; a published post is refused                                                                                                 | overwrite      |
+| `substack_draft_publish` | publish a draft now, given its `revision` and whether to email subscribers (`send_email`, never defaulted); public at once and not undoable; a scheduled draft, one with no title or text, or one Substack's own check names an error for is refused | administrative |
 
 ## Grants (`grants`)
 

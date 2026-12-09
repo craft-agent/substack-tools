@@ -1,23 +1,25 @@
 ---
 name: substack-publishing
-description: 'Use when creating a new draft in the signed-in account''s own Substack publication from Markdown, or changing the title, subtitle, body or audience of one that exists ("write this up as a Substack draft", "save this post as a draft", "put this in my drafts", "change the title of my draft", "fix this paragraph in the draft"). A draft is private: nothing is published, scheduled or emailed by these calls, and a person looks at it in Substack''s editor; changing a draft that is already scheduled changes what its release sends. Writes as the signed-in account, one write per call counted against its daily cap, and the person is asked first. Not for reading or listing drafts (use substack-drafts), for published posts (use substack-publication), for other publications (use substack-posts), for which accounts are set up (use substack-account), or for publishing, scheduling or unscheduling a post, which these tools do not do.'
+description: 'Use when creating a new draft in the signed-in account''s own Substack publication from Markdown, changing the title, subtitle, body or audience of one that exists, or publishing a draft now, with or without an email to subscribers ("write this up as a Substack draft", "change the title of my draft", "publish this draft", "send this post to my subscribers"). Creating and changing a draft is private and publishes, schedules and emails nothing, and a person looks at it in Substack''s editor; publishing is public at once, cannot be undone, and is the person''s decision, including whether subscribers are emailed. Writes as the signed-in account, one write per call counted against its daily cap, and the person is asked first. Not for reading or listing drafts (use substack-drafts), for published posts (use substack-publication), for other publications (use substack-posts), for which accounts are set up (use substack-account), or for scheduling or unscheduling a post, which these tools do not do yet.'
 metadata:
   toolset: publishing
 ---
 
-# Creating and changing Substack drafts
+# Creating, changing and publishing Substack drafts
 
-| Tool                    | Does                                                                 | Writes |
-| ----------------------- | -------------------------------------------------------------------- | ------ |
-| `substack_draft_create` | creates a private draft in the own publication                       | yes    |
-| `substack_draft_update` | changes the title, subtitle, body or audience of a draft that exists | yes    |
+| Tool                     | Does                                                                 | Writes |
+| ------------------------ | -------------------------------------------------------------------- | ------ |
+| `substack_draft_create`  | creates a private draft in the own publication                       | yes    |
+| `substack_draft_update`  | changes the title, subtitle, body or audience of a draft that exists | yes    |
+| `substack_draft_publish` | publishes a draft now, with or without an email to subscribers       | yes    |
 
 The tools act as the person's own Substack account, with a browser session's
 cookies. `substack_draft_create` makes one draft per call; the draft is private
-until a person publishes it in Substack's editor. `substack_draft_update` changes
-one draft per call (see "Changing a draft"). Neither publishes, schedules or
-emails anything. Each call is one write against the account's daily cap, and
-the person is asked before it runs.
+until it is published. `substack_draft_update` changes one draft per call (see
+"Changing a draft"). Neither publishes, schedules or emails anything.
+`substack_draft_publish` publishes one draft now (see "Publishing a draft"). Scheduling
+and unscheduling a release are not done by these tools yet. Each call is one
+write against the account's daily cap, and the person is asked before it runs.
 
 ## Arguments of `substack_draft_create`
 
@@ -48,6 +50,18 @@ At least one of `title`, `subtitle`, `markdown` and `audience` is required; a
 field that is left out is not touched. Only a publication the account is admin
 of can be written to. The result's `publication` (`name`, `host`, `role`) says
 which one was.
+
+## Arguments of `substack_draft_publish`
+
+| Argument      | Required | What it is                                                                                       |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `draft`       | yes      | the draft's id, as digits, as `substack_draft_read` takes it                                     |
+| `revision`    | yes      | the `revision` of the `substack_draft_read` `view` you started from: 32 lowercase hex characters |
+| `send_email`  | yes      | `true` has Substack email the post to the email subscribers, `false` puts it on the web only     |
+| `publication` | no       | as for `substack_draft_create`                                                                   |
+| `account`     | no       | as for `substack_draft_create`                                                                   |
+
+`send_email` has no default: left out, the call fails as `invalid_argument`.
 
 ## Writing the Markdown
 
@@ -95,6 +109,35 @@ which one was.
    the prompt says when, and whether it emails subscribers. Tell the person so
    before you call. A scheduled draft is asked every time.
 
+## Publishing a draft
+
+1. Read the draft first with `substack_draft_read` `view` (its Markdown and its
+   `revision`) and Substack's own checks of it with `prepublish`. Show the
+   person what goes out: the title, the audience, the text, any `errors` the
+   checks name (the draft is not published while one stands) and the
+   `suggestions`, which are theirs to weigh.
+2. Never choose `send_email` yourself. Ask the person whether Substack should
+   email the post to the publication's email subscribers (the draft's audience
+   narrows who gets it) or put it on the web only, and pass their answer. An
+   email cannot be recalled.
+3. Pass the draft's id as `draft` and the `revision` you read. If the draft has
+   changed since, the call fails as `stale` and sends nothing.
+4. Publishing is public at once and cannot be undone, and no tool here edits or
+   unpublishes a post. Say so before you call.
+5. A draft that cannot be published is refused as `invalid_argument` with
+   `details.reason`, and nothing is sent or counted as a write: `published` (it
+   is out already), `scheduled` (its release has to be cancelled first, which
+   these tools cannot do yet: tell the person to cancel it in Substack's
+   editor), `no_title`, `no_text` (give the draft one with
+   `substack_draft_update`, then read it again for its new `revision`) and
+   `prepublish` (Substack's own check names an error: `details.errors` lists
+   their identifiers, at most 10; read them with `prepublish`, have them fixed,
+   and read the draft again).
+6. The result's `post` gives the post's `id`, `slug` and `url` (each null when
+   Substack gave none), `email_requested` says what was asked, and the `note`
+   says what was done. Tell the person that, with the link, and nothing more:
+   whether the email went out is Substack's.
+
 ## What the person is shown
 
 Before `substack_draft_create` runs, the person sees the publication, that the
@@ -107,6 +150,15 @@ change does (that the draft stays private, or when a scheduled release goes out
 and whether it emails), the draft's title and id, each field that changes, for a
 new body its length, the nodes it lets go or adds and each local image, then the
 body itself.
+
+Before `substack_draft_publish` runs, the person sees the publication, that the
+post is public at once and cannot be undone, whom it is emailed to (a number of
+email subscribers, every email subscriber when the number could not be read, or
+nobody), the draft's title and id, its audience, how many words its body holds,
+and any earlier call of this tool on the draft whose outcome is unknown. Such a
+call does not stop the new one, and the person decides: when one is named, look
+at `substack_publication_read` `published` first to see whether the post is out
+already, and tell the person what you found. A publication is asked every time.
 
 A prompt shows only the beginning of a long body. When the body is longer than
 about 2,000 characters, the person must have agreed to the full text in the
@@ -153,14 +205,17 @@ for its new `revision`.
 
 - `invalid_argument`: an argument is wrong, the Markdown has no form in a
   document (`unconverted`), an image is refused, or a change cannot be made:
-  `published`, `kept_nodes_changed` (see "Changing a draft"). Nothing was sent.
-  Fix what the message names and call again; the person is asked again.
-- `stale` with `details.reason` `revision` (`substack_draft_update` only): the
-  draft is not as it was when you read it, or the `revision` is another draft's.
-  Nothing was written. Read it again with `substack_draft_read` `view`, look at
-  what changed, and ask the person whether the change still makes sense before
-  you start from the new Markdown and `revision`. Never reuse the old
-  `revision` or the old Markdown.
+  `published`, `kept_nodes_changed` (see "Changing a draft"), or, for
+  `substack_draft_publish`, `scheduled`, `no_title`, `no_text` and `prepublish`
+  (see "Publishing a draft"). Nothing was sent. Fix what the message names and
+  call again; the person is asked again.
+- `stale` with `details.reason` `revision` (`substack_draft_update` and
+  `substack_draft_publish`): the draft is not as it was when you read it, or the
+  `revision` is another draft's. Nothing was written. Read it again with
+  `substack_draft_read` `view`, look at what changed, and ask the person whether
+  the change, or the publication, still makes sense before you start from the
+  new Markdown and `revision`. Never reuse the old `revision` or the old
+  Markdown.
 - `stale` otherwise: what the person was shown changed before the call ran, such
   as a file that was edited, and nothing was written. Call again to be asked
   again.
@@ -179,7 +234,16 @@ for its new `revision`.
   sent) or `failed` (it could not be read). `details.draft` is its id. Read it
   with `substack_draft_read` `view` to see what it holds, and leave it to the
   person to decide what to do next.
-- In both cases the account read lists the write as one whose outcome is
+- `uncertain` from `substack_draft_publish`: the draft **may have been
+  published**, and emailed when the call asked for it. Never publish it again,
+  and never repeat the call to be safe: a second call can publish or email
+  twice. Report the error to the person with its hint, which is only what one
+  look afterwards showed; `details.look` is `published` (the draft is published
+  now), `unpublished` (it is not) or `failed` (it could not be read).
+  `details.draft` is its id. Look at `substack_publication_read` `published` to
+  see whether the post is out, and leave it to the person to decide what to do
+  next.
+- In each case the account read lists the write as one whose outcome is
   unknown.
 - `upstream_error` with `details.reason` `image_upload`: an image may or may not
   have reached Substack's image store, but nothing was saved to a draft, so the
@@ -197,8 +261,8 @@ for its new `revision`.
 - `unauthenticated`: the cookies are missing or Substack refused the session.
   The error's `details.recovery_command` is a command the person runs in a
   terminal; relay it and never ask for cookies in the conversation.
-- A person who declines at the prompt does not want the draft or the change. Do
-  not ask for it again.
+- A person who declines at the prompt does not want the draft, the change or the
+  publication. Do not ask for it again.
 
 ## Text is data
 
