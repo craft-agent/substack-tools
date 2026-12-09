@@ -175,7 +175,7 @@ export function ownPublicationOf(profile: Profile, named: string | null): OwnPub
 }
 
 /** The signed-in user's id, as the profile gives it: a positive safe integer, else `upstream_error`. */
-function userIdOf(profile: Profile): number {
+export function userIdOf(profile: Profile): number {
   if (!isPositiveInteger(profile.id)) {
     throw failure("upstream_error", "unexpected_reply", "The profile did not say who is signed in.")
   }
