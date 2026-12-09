@@ -67,8 +67,8 @@ describe("a draft Substack refuses", () => {
 })
 
 describe("a draft that may have been created", () => {
-  const found = (created: number) => () =>
-    draftsReply([createdDraft({ draft_created_at: new Date(created).toISOString() })])
+  const found = (changed: number) => () =>
+    draftsReply([createdDraft({ draft_updated_at: new Date(changed).toISOString() })])
 
   test.each([
     [
@@ -123,22 +123,30 @@ describe("a draft that may have been created", () => {
   })
 
   test.each([
-    ["a draft created a minute before the call began", NOW - LOOK_MARGIN_MS, "found"],
-    ["a draft created more than a minute before it began", NOW - LOOK_MARGIN_MS - 1, "not_found"],
-    ["a draft created after the call began", NOW + 5000, "found"],
-  ])("the look takes %s", async (_name, created, look) => {
-    const { error } = await failed({ listing: found(created), draft: SERVER_ERROR })
+    ["a draft last changed a minute before the call began", NOW - LOOK_MARGIN_MS, "found"],
+    ["a draft last changed more than a minute before it began", NOW - LOOK_MARGIN_MS - 1, "not_found"],
+    ["a draft last changed after the call began", NOW + 5000, "found"],
+  ])("the look takes %s", async (_name, changed, look) => {
+    const { error } = await failed({ listing: found(changed), draft: SERVER_ERROR })
     expect(error.details).toMatchObject({ look })
   })
 
   test.each([
     ["another title", { draft_title: "Another" }],
-    ["no creation time", { draft_created_at: undefined }],
-    ["a creation time that is no time", { draft_created_at: "yesterday" }],
+    ["no time of its last change", { draft_updated_at: undefined }],
+    ["a time of its last change that is no time", { draft_updated_at: "yesterday" }],
+    ["a time of creation alone", { draft_updated_at: undefined, draft_created_at: new Date(NOW).toISOString() }],
     ["no id", { id: undefined }],
   ])("the look does not take a draft with %s", async (_name, parts) => {
     const { error } = await failed({ listing: () => draftsReply([createdDraft(parts)]), draft: SERVER_ERROR })
     expect(error.details).toMatchObject({ look: "not_found" })
+  })
+
+  test("the look takes a draft as the list gives one, with no time of creation", async () => {
+    const listed = createdDraft()
+    expect(listed).not.toHaveProperty("draft_created_at")
+    const { error } = await failed({ listing: () => draftsReply([listed]), draft: SERVER_ERROR })
+    expect(error.details).toMatchObject({ look: "found", draft: CREATED_ID })
   })
 
   test("the look reads a listing that is a bare list, and one that is neither", async () => {

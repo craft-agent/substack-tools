@@ -58,14 +58,16 @@ function listedDrafts(reply: unknown): unknown[] | undefined {
   return Array.isArray(list) ? (list as unknown[]) : undefined
 }
 
-/** Whether `created` is a time not before `since` (epoch ms). */
-function createdSince(created: unknown, since: number): boolean {
-  return typeof created === "string" && Date.parse(created) >= since
+/** Whether `changed` is a time not before `since` (epoch ms). */
+function changedSince(changed: unknown, since: number): boolean {
+  return typeof changed === "string" && Date.parse(changed) >= since
 }
 
 /**
- * One look at the newest drafts for the one that was just sent: its `draft_title` is the title sent and it was
- * created not before `since` (epoch ms). It never throws: whatever goes wrong is `failed`.
+ * One look at the newest drafts for the one that was just sent: its `draft_title` is the title sent and it was last
+ * changed not before `since` (epoch ms). The list gives no time of creation, and a draft just made was last changed
+ * when it was made; a draft of the same title that was edited in that time is taken for it too, which a hint can
+ * afford. It never throws: whatever goes wrong is `failed`.
  */
 async function lookForDraft(client: SubstackClient, own: OwnPublication, title: string, since: number): Promise<Look> {
   try {
@@ -76,7 +78,7 @@ async function lookForDraft(client: SubstackClient, own: OwnPublication, title: 
         isRecord(item) &&
         isPositiveInteger(item.id) &&
         item.draft_title === title &&
-        createdSince(item.draft_created_at, since)
+        changedSince(item.draft_updated_at, since)
       ) {
         return { outcome: "found", draft: item.id }
       }

@@ -43,8 +43,9 @@ export function prepublishArgs(parts: Record<string, unknown> = {}): DraftReadIn
 
 /**
  * A draft as Substack lists it, with the keys measured on a draft that is not
- * scheduled (so no `draft_subtitle`, `draft_created_at` or `postSchedules`)
- * and made-up content. `parts` replace or add keys.
+ * scheduled (so no `postSchedules`) and made-up content. A row of the list has
+ * no `draft_subtitle` and no `draft_created_at`, even where the draft itself
+ * has both. `parts` replace or add keys.
  */
 export function draftItem(id: number, parts: Record<string, unknown> = {}): Record<string, unknown> {
   return {

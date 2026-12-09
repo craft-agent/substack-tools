@@ -35,6 +35,9 @@ Call `substack_draft_read` with `{"method":"list"}`. `limit` is the page size,
   `updated`, `scheduled_for`, `emails_on_release` and `edit_url`. A field
   Substack leaves out is `null`; a draft without a title has `null`, not a
   placeholder. Long fields are cut and the draft's `clipped` names them.
+- `subtitle` and `created` are `null` in the list: its rows were seen to carry
+  neither, even for a draft that has both. `view` gives them for one draft, so
+  never tell the person a draft has no subtitle from the list alone.
 - `scheduled_for` is when Substack will release the draft. `null` means the
   draft is not scheduled, or Substack does not say here: do not tell the person
   it is certain either way from `null` alone.

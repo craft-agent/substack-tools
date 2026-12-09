@@ -51,10 +51,16 @@ export const draftReadInput = z.strictObject({
 export const draftSchema = z.object({
   id: z.number().int().describe("Substack's id of the draft."),
   title: z.string().nullable().describe("The draft's title, null when it has none."),
-  subtitle: z.string().nullable().describe("The draft's subtitle, null when it has none."),
+  subtitle: z
+    .string()
+    .nullable()
+    .describe("The draft's subtitle; null when it has none, and in a list, whose rows carry none."),
   audience: z.string().nullable().describe("Who may read it once published, such as `everyone` or `only_paid`."),
   type: z.string().nullable().describe("The kind of post, such as `newsletter`."),
-  created: z.string().nullable().describe("When the draft was created, ISO 8601 in UTC."),
+  created: z
+    .string()
+    .nullable()
+    .describe("When the draft was created, ISO 8601 in UTC; null in a list, whose rows carry no such time."),
   updated: z.string().nullable().describe("When the draft was last changed, ISO 8601 in UTC."),
   scheduled_for: z
     .string()

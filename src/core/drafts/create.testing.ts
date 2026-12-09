@@ -51,9 +51,12 @@ export function createArgs(parts: Record<string, unknown> = {}): DraftCreateInpu
   return draftCreateInput.parse({ title: TITLE, markdown: BODY, ...parts })
 }
 
-/** A reply to the draft's creation: the draft as Substack lists it, with the title it was given. */
+/**
+ * A reply to the draft's creation: the draft as Substack lists it, with the title it was given and last changed
+ * when it was made. Like a row of the list, it has no time of creation.
+ */
 export function createdDraft(parts: Record<string, unknown> = {}): Record<string, unknown> {
-  return draftItem(CREATED_ID, { draft_title: TITLE, draft_created_at: new Date(NOW).toISOString(), ...parts })
+  return draftItem(CREATED_ID, { draft_title: TITLE, draft_updated_at: new Date(NOW).toISOString(), ...parts })
 }
 
 /** What the fake answers besides the defaults: each kind of write, the drafts listing the look reads and the profile. */

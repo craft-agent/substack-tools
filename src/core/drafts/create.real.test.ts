@@ -27,7 +27,7 @@ async function substackFixture(draft: (request: FakeRequest) => FakeReply = () =
   fixture.respond((request) => {
     if (request.url === PROFILE_PATH) return jsonReply(ownProfile())
     if (request.method === "GET") {
-      return jsonReply(draftsReply([createdDraft({ draft_created_at: new Date(fixture.clock.now()).toISOString() })]))
+      return jsonReply(draftsReply([createdDraft({ draft_updated_at: new Date(fixture.clock.now()).toISOString() })]))
     }
     if (request.url === "/api/v1/image") return jsonReply({ url: imageUrl(1) })
     return draft(request)
