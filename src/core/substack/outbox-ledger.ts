@@ -39,7 +39,8 @@ export type LedgerStep = { step: string; decisive: boolean; at: string; status: 
 export type Ledger = {
   version: typeof LEDGER_VERSION
   tool: string
-  publication: string
+  /** The publication's Substack host; null for a write that has none (a Note). */
+  publication: string | null
   draft: number | null
   started: string
   steps: LedgerStep[]
@@ -97,7 +98,8 @@ export function parseLedger(text: string): Ledger | undefined {
   }
   if (!isRecord(value) || !hasExactKeys(value, LEDGER_KEYS)) return undefined
   const { version, tool, publication, draft, started, steps } = value
-  if (version !== LEDGER_VERSION || !isName(tool) || !isPublicationHost(publication)) return undefined
+  if (version !== LEDGER_VERSION || !isName(tool)) return undefined
+  if (!(publication === null || isPublicationHost(publication))) return undefined
   if (!(draft === null || isDraftId(draft)) || !isIsoTime(started) || !Array.isArray(steps)) return undefined
   const parsed = steps.map(parseStep)
   if (parsed.some((step) => step === undefined)) return undefined

@@ -66,6 +66,15 @@ describe("readUnsettledWrites", () => {
     })
   })
 
+  test("names no publication for a write that had none, and keeps it like any other", async () => {
+    const started = iso(ago(10 * MINUTE_MS))
+    await leftover(temp.paths, idOf(1), ledgerOf([ledgerStep()], { tool: "note_create", publication: null, started }))
+    expect(await read()).toMatchObject({
+      writes: [{ tool: "note_create", publication: null, draft: null, started }],
+      total: 1,
+    })
+  })
+
   test("names no draft for a write that had none", async () => {
     await leftover(temp.paths, idOf(1), ledgerOf([ledgerStep()]))
     expect((await read()).writes[0]?.draft).toBeNull()
@@ -145,6 +154,8 @@ describe("readUnsettledWrites skips what is not a ledger this code wrote", () =>
   const bad: [string, unknown][] = [
     ["a tool that fails its pattern", { ...valid, tool: "Draft-Create" }],
     ["a publication that is not a Substack host", { ...valid, publication: "ann.example.com" }],
+    ["a publication that is blank", { ...valid, publication: "" }],
+    ["a publication that is missing", (({ publication: _publication, ...rest }) => rest)(valid)],
     ["a draft that is a string", { ...valid, draft: "7" }],
     ["a draft of zero", { ...valid, draft: 0 }],
     ["a draft that is missing", (({ draft: _draft, ...rest }) => rest)(valid)],

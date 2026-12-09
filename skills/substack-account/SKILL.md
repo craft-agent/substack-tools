@@ -50,7 +50,8 @@ cookies, and Substack can end that session at any time.
 ## Writes whose outcome is unknown
 
 `unsettled_writes` lists, newest first, the writes of the account whose outcome
-is unknown (`unsettled_writes_total` counts them all): the tool, the `step` that
+is unknown (`unsettled_writes_total` counts them all): the tool, the
+`publication` it wrote to (null for a Note, which needs none), the `step` that
 was being sent, the draft, and when it began and was sent, never what was
 written. `uncertain` means the call said the write may have reached Substack;
 `unanswered` means the call ended without an answer. They change no `health` or

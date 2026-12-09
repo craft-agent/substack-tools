@@ -10,9 +10,9 @@ registers.
 On by default. Reports each account set up from local state alone: it never
 contacts Substack and returns nothing of the cookies.
 
-| Tool                    | What it does                                                                                                        | Class |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------- | ----- |
-| `substack_account_read` | report each account's cookies, remembered refusal, rate limit, usage, writes whose outcome is unknown and next step | read  |
+| Tool                    | What it does                                                                                                                                                                                 | Class |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `substack_account_read` | report each account's cookies, remembered refusal, rate limit, usage, writes whose outcome is unknown (each with its tool, its publication, or null for a Note, and its draft) and next step | read  |
 
 ## Posts (`posts`)
 
@@ -66,10 +66,26 @@ write against the account's daily cap. Nothing is retried: a write that may
 have reached Substack fails as `uncertain`, and is not repeated before a person
 has looked.
 
-| Tool                    | What it does                                                                                                                                           | Class     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| `substack_draft_create` | create a private draft from a title, a subtitle, an audience and a Markdown body, uploading the local images it names; it publishes and emails nothing | add       |
-| `substack_draft_update` | change the title, subtitle, body or audience of a draft, given the `revision` that `substack_draft_read` `view` gave it; a published post is refused   | overwrite |
+| Tool                        | What it does                                                                                                                                                                                                                                                                                                                                                              | Class          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `substack_draft_create`     | create a private draft from a title, a subtitle, an audience and a Markdown body, uploading the local images it names; it publishes and emails nothing                                                                                                                                                                                                                    | add            |
+| `substack_draft_update`     | change the title, subtitle, body or audience of a draft, given the `revision` that `substack_draft_read` `view` gave it; a published post is refused                                                                                                                                                                                                                      | overwrite      |
+| `substack_draft_unschedule` | cancel the scheduled release of a draft, given its `revision`; the draft stays private and nothing is sent; the call reads the draft once afterwards and says whether a release is still there (`shown`); a draft that is published or not scheduled is refused                                                                                                           | overwrite      |
+| `substack_draft_publish`    | publish a draft now, given its `revision` and whether to email subscribers (`send_email`, never defaulted); public at once and not undoable; a scheduled draft, one with no title or text, or one Substack's own check names an error for is refused                                                                                                                      | administrative |
+| `substack_draft_schedule`   | schedule the release of a draft at a time with a UTC offset (`at`, 5 minutes to a year ahead), given its `revision` and whether to email subscribers (`send_email`, never defaulted); the call reads the draft once afterwards and says whether it shows the release as asked (`shown`); a draft that is published, already scheduled, or has no title or text is refused | administrative |
+
+## Notes (`notes`)
+
+On by default; `read_only` leaves it out. Posts to the account's own profile and
+needs no publication. Every call asks the person first, shows the Note as it will
+be sent, and counts as one write against the account's daily cap. Nothing is
+retried: a write that may have reached Substack fails as `uncertain`, and is not
+repeated before a person has looked. No tool reads a Note back, edits it or
+deletes it.
+
+| Tool                   | What it does                                                                                                                                                                                                                                             | Class          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `substack_note_create` | post a Note, a short public text of at most 5,000 characters: plain text, one paragraph a line, a bare address as a link, Markdown posted as written; public at once and not undoable here; no image, link attachment or reply; an empty text is refused | administrative |
 
 ## Grants (`grants`)
 

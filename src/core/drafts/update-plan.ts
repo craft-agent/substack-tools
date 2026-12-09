@@ -4,13 +4,10 @@ import { locateImages } from "../images/locate"
 import type { ToolContext } from "../tool"
 import { planBody } from "./body-plan"
 import { titleOf } from "./create-plan"
+import { revisionOf } from "./draft-checks"
 import { draftId } from "./draft-id"
-import { REVISION_LENGTH } from "./revision"
 import type { DraftUpdateInput } from "./update-schemas"
 import type { Audience } from "./write-schemas"
-
-/** What a revision is written as: `REVISION_LENGTH` lowercase hex characters. */
-const REVISION = new RegExp(`^[0-9a-f]{${REVISION_LENGTH}}$`)
 
 /** What a call to change a draft is, worked out from its arguments alone: no request, and no file is opened. */
 export type UpdatePlan = {
@@ -47,14 +44,6 @@ function replaceWithoutBody(): ToolError {
   )
 }
 
-/** The refusal of a revision that is not one: it is never echoed. */
-function malformedRevision(): ToolError {
-  return new ToolError(
-    "invalid_argument",
-    `\`revision\` must be the ${REVISION_LENGTH} lowercase hex characters \`substack_draft_read\` \`view\` gave for the draft.`,
-  )
-}
-
 /**
  * The plan of a call: the draft's id, the revision it names, the fields it changes (trimmed) and the local images its
  * Markdown names. `invalid_argument` for a draft that is no id, a revision that is not one, a call that changes
@@ -63,7 +52,7 @@ function malformedRevision(): ToolError {
  */
 export function planUpdate(args: DraftUpdateInput): UpdatePlan {
   const id = draftId(args.draft)
-  if (!REVISION.test(args.revision)) throw malformedRevision()
+  const revision = revisionOf(args.revision)
   if (
     args.title === undefined &&
     args.subtitle === undefined &&
@@ -75,7 +64,7 @@ export function planUpdate(args: DraftUpdateInput): UpdatePlan {
   if (args.replace_unsupported !== undefined && args.markdown === undefined) throw replaceWithoutBody()
   return {
     id,
-    revision: args.revision,
+    revision,
     ...(args.title !== undefined && { title: titleOf(args.title) }),
     ...(args.subtitle !== undefined && { subtitle: args.subtitle.trim() }),
     ...(args.audience !== undefined && { audience: args.audience }),

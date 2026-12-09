@@ -62,6 +62,33 @@ describe("the unsettled writes of an account", () => {
     expect(row?.unsettled_writes_total).toBe(1)
   })
 
+  test("name a write that has no publication with null, as the output schema allows", async () => {
+    const h = await readyFixture()
+    await leftover(
+      h.paths,
+      idOf(1),
+      ledgerOf([ledgerStep({ step: "post_note", at: iso(NOW - 30_000) })], {
+        tool: "substack_note_create",
+        publication: null,
+        started: STARTED,
+      }),
+    )
+    const result = await h.read()
+    const [row] = (result as { accounts: Row[] }).accounts
+    expect(row?.unsettled_writes).toEqual([
+      {
+        tool: "substack_note_create",
+        publication: null,
+        draft: null,
+        step: "post_note",
+        status: "uncertain",
+        started: STARTED,
+        at: iso(NOW - 30_000),
+      },
+    ])
+    expect(accountReadOutput.parse(result)).toEqual(result as ReturnType<typeof accountReadOutput.parse>)
+  })
+
   test("name a write whose call ended without an answer, once the call's time limit has passed", async () => {
     const h = await readyFixture()
     const sending = (ms: number) => ledgerOf([ledgerStep({ status: "sending", at: iso(ago(ms)) })])

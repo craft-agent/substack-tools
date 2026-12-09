@@ -26,7 +26,10 @@ const usageSchema = z.object({
 
 const unsettledWriteSchema = z.object({
   tool: z.string(),
-  publication: z.string(),
+  publication: z
+    .string()
+    .nullable()
+    .describe("The publication's Substack host; null for a write that has none, such as a Note."),
   draft: z.number().nullable(),
   step: z.string(),
   status: z.enum(["uncertain", "unanswered"] satisfies UnsettledWrite["status"][]),

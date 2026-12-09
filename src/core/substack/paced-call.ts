@@ -8,9 +8,9 @@ import { gapWait, recorded, refusal, type CallKind, type PaceSettings } from "./
 import { readPacingState, writePacingState, type PacingState, type Refusal } from "./pacing-state"
 import { abortableSleep, type Sleep } from "./sleep"
 import type { Connect } from "./transport"
+import { WRITE_CALL_TIMEOUT_MS } from "./write-call-timeout"
 
-/** The time limit of a call that writes: longer than a read's, since a write may carry an upload. */
-export const WRITE_CALL_TIMEOUT_MS = 150_000
+export { WRITE_CALL_TIMEOUT_MS }
 
 /** What `pacedCall` needs. */
 export type PacedCallOptions<T> = {

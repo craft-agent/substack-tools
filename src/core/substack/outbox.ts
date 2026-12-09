@@ -15,6 +15,7 @@ import {
   type LedgerStep,
   type StepStatus,
 } from "./outbox-ledger"
+import { listUnsettledWrites, type UnsettledWrite } from "./outbox-read"
 import { ensurePrivateDir } from "./private-dir"
 import { writePrivateFile } from "./private-file"
 
@@ -27,8 +28,8 @@ const ID_BYTES = 16
 export type WriteMeta = {
   /** The tool's id. */
   tool: string
-  /** The publication's Substack host, `<subdomain>.substack.com`. */
-  publication: string
+  /** The publication's Substack host, `<subdomain>.substack.com`; absent while the write has no publication (a Note). */
+  publication?: string
   /** The draft the write changes; absent while there is none (a create). */
   draft?: number
 }
@@ -68,6 +69,8 @@ export type Outbox = {
    * the label is in progress: it first prunes what earlier writes left (see `pruneOutbox`).
    */
   begin(meta: WriteMeta): Promise<WriteEntry>
+  /** The writes of the label whose outcome is unknown now, newest first (see `listUnsettledWrites`). Reads only: nothing is locked, created or changed. */
+  unsettled(): Promise<UnsettledWrite[]>
 }
 
 /** A name, host or id that is not what the ledger takes is a bug of the tool; the value is never echoed. */
@@ -77,7 +80,7 @@ function invalid(what: string): ToolError {
 
 function checkMeta(meta: WriteMeta): void {
   if (!isName(meta.tool)) throw invalid("tool")
-  if (!isPublicationHost(meta.publication)) throw invalid("publication")
+  if (meta.publication !== undefined && !isPublicationHost(meta.publication)) throw invalid("publication")
   if (meta.draft !== undefined && !isDraftId(meta.draft)) throw invalid("draft")
 }
 
@@ -167,7 +170,7 @@ export function openOutbox(paths: LabelPaths, now: () => number): Outbox {
       const ledger: Ledger = {
         version: LEDGER_VERSION,
         tool: meta.tool,
-        publication: meta.publication,
+        publication: meta.publication ?? null,
         draft: meta.draft ?? null,
         started: timestamp(time),
         steps: [],
@@ -184,5 +187,6 @@ export function openOutbox(paths: LabelPaths, now: () => number): Outbox {
       }
       return writeEntry(dir, ledger, now)
     },
+    unsettled: () => listUnsettledWrites(paths, now()),
   }
 }

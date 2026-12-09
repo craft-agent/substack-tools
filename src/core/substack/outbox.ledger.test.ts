@@ -3,7 +3,7 @@ import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { ToolError } from "../errors"
-import { LEDGER_FILE } from "./outbox-ledger"
+import { LEDGER_FILE, parseLedger } from "./outbox-ledger"
 import { DECISIVE, listOutbox, META, modeOf, STEP, storedLedger, tempOutbox, type TempOutbox } from "./outbox.testing"
 import { NOW } from "./pacing.testing"
 import { rejected } from "./transport.testing"
@@ -37,6 +37,12 @@ describe("the ledger", () => {
       ],
     }
     expect(await readFile(join(entry.dir, LEDGER_FILE), "utf8")).toBe(`${JSON.stringify(expected)}\n`)
+  })
+
+  test("names no publication for a write that has none, as null, keeping the version", async () => {
+    const entry = await temp.outbox.begin({ tool: "note_create" })
+    expect(await storedLedger(entry)).toMatchObject({ version: 1, tool: "note_create", publication: null, draft: null })
+    expect(parseLedger(await readFile(join(entry.dir, LEDGER_FILE), "utf8"))).toMatchObject({ publication: null })
   })
 
   test("names no draft while there is none", async () => {
@@ -92,6 +98,9 @@ describe("names are checked on the way in", () => {
   test.each(badHosts)("the publication %j is refused and nothing is written", (publication) =>
     refused({ ...META, publication }),
   )
+
+  test("a publication that is null is refused too: a write with none leaves it out", () =>
+    refused({ ...META, publication: null as unknown as string }))
 
   test.each(badDrafts)("the draft %p is refused and nothing is written", (draft) => refused({ ...META, draft }))
 
