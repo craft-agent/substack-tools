@@ -998,6 +998,19 @@ needs:
 - **A write is never retried, by the tool or by its caller.** The message of
   `uncertain` names the read that shows what happened and says not to repeat
   the write before a person has looked.
+- **A release that is scheduled or cancelled is read back.** After the request
+  the write reads the draft once, and its result says what the draft shows: for
+  a cancellation, whether a release is still there; for a schedule, whether the
+  release and the email setting are the ones asked. What Substack answers these
+  requests with is not known, no source confirms which field decides whether a
+  scheduled release emails, and a cancellation names no schedule, so the
+  argument repeated back would prove nothing. A read that fails does not undo
+  the success: the result says the draft could not be read.
+- **Nothing is rolled back between the steps of a schedule.** It sets the
+  draft's email setting and then makes the release; when the second is refused
+  after the first went through, the error says the setting was changed. A
+  second write to undo the first can fail too, and would leave the person with
+  two outcomes to untangle.
 - **Each step that changes the account is written down before it is sent.**
   A write can take several (an image, then the draft); the label's `outbox/`
   holds a ledger of the steps, so a call that died without an answer is
