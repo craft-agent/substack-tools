@@ -14,6 +14,7 @@ const WRITE_TOOLS = [
   "substack_draft_create",
   "substack_draft_update",
   "substack_draft_publish",
+  "substack_draft_schedule",
   "substack_draft_unschedule",
 ]
 
