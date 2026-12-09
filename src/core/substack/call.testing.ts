@@ -28,6 +28,9 @@ const NO_OUTBOX: Outbox = {
   async begin() {
     throw new Error("A read must not open the outbox.")
   },
+  async unsettled() {
+    return []
+  },
 }
 
 /**

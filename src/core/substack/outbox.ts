@@ -15,6 +15,7 @@ import {
   type LedgerStep,
   type StepStatus,
 } from "./outbox-ledger"
+import { listUnsettledWrites, type UnsettledWrite } from "./outbox-read"
 import { ensurePrivateDir } from "./private-dir"
 import { writePrivateFile } from "./private-file"
 
@@ -68,6 +69,8 @@ export type Outbox = {
    * the label is in progress: it first prunes what earlier writes left (see `pruneOutbox`).
    */
   begin(meta: WriteMeta): Promise<WriteEntry>
+  /** The writes of the label whose outcome is unknown now, newest first (see `listUnsettledWrites`). Reads only: nothing is locked, created or changed. */
+  unsettled(): Promise<UnsettledWrite[]>
 }
 
 /** A name, host or id that is not what the ledger takes is a bug of the tool; the value is never echoed. */
@@ -184,5 +187,6 @@ export function openOutbox(paths: LabelPaths, now: () => number): Outbox {
       }
       return writeEntry(dir, ledger, now)
     },
+    unsettled: () => listUnsettledWrites(paths, now()),
   }
 }
