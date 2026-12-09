@@ -939,6 +939,13 @@ needs:
   audience; the body's length and each image. The body is the prompt's text.
   A person decides on "public at once, emailed to 4200" before they read a
   word of the post.
+- **The number of subscribers is read only when the call emails.** A call
+  that emails nobody has no use for it, and one more request is one more read
+  against the caps. When the number cannot be read, the prompt says every
+  email subscriber, since a missing number must not stop a release that emails
+  nobody or hide that one emails. The prompt also names an earlier call of the
+  same tool on the same draft whose outcome is unknown, so the person sees that
+  the draft may already have gone out before answering.
 - **Whether subscribers are emailed is never assumed.** `send_email` must be
   given to publish or schedule; left out, the call fails as
   `invalid_argument`. An email cannot be recalled, and a default either way
@@ -953,14 +960,18 @@ needs:
   the call as `stale`, with nothing written.
 - **A change to a draft names the draft it read.** Reading a draft gives its
   `revision`, a hash of the same state the pin covers, and a tool that
-  changes a draft must be given it: the write reads the draft again and
-  fails as `stale`, with nothing sent, when its revision is another. The pin
-  is checked by the entry point, so it is missing wherever a prompt could
-  not be drawn in time and wherever the harness draws its own; the argument
-  is checked by the write itself, on every harness.
+  changes a draft must be given it, and so must a release and a cancellation:
+  the write reads the draft again and fails as `stale`, with nothing sent,
+  when its revision is another. The pin is checked by the entry point, so it
+  is missing wherever a prompt could not be drawn in time and wherever the
+  harness draws its own; the argument is checked by the write itself, on
+  every harness.
 - **What cannot work is refused before anything is sent**: a draft already
   published, a release of a draft without a title or text, publishing a
-  draft that is scheduled, cancelling where nothing is scheduled. Each fails
+  draft that is scheduled, scheduling a draft that is scheduled (cancel the
+  release first: what Substack does with a second one is not known, and a
+  cancellation names no schedule), publishing a draft Substack's own check
+  names an error for, cancelling where nothing is scheduled. Each fails
   as `invalid_argument` saying what to do instead, and none is counted as a
   write.
 - **An answer is saved only where repeating it risks nothing public.**
@@ -996,6 +1007,17 @@ needs:
   body or a file. A write that ended known is removed from it; one that
   ended `uncertain`, or whose call died, stays for 30 days, and the account
   read names it, since a call that died told nobody.
+- **An unsettled write stops no later one.** A write whose outcome is unknown
+  stays in the ledger, and the next call of the same tool is not refused for
+  it: the prompt names it, and the person who answers decides. Stopping needs
+  a way to let go again, nothing settles a Note, and a release cannot go out
+  twice, because a draft that is published or scheduled is refused.
+- **A release and a Note can be granted as every write can**, and declare
+  what a grant may bound, since nobody reads a prompt under a grant: a release
+  the bound `email` (whether it may email subscribers), and a release and a
+  Note the bound `unsettled` (the most earlier calls of the tool whose
+  outcome is unknown). Both are measured from the call and the ledger, never
+  from what the model says of them.
 - **A Note cannot be read back.** The tools read no Notes, so an uncertain
   Note says to look on Substack, and nothing more.
 
