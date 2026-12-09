@@ -6,6 +6,7 @@ import { substackDraftSchedule } from "./core/drafts/schedule"
 import { substackDraftUnschedule } from "./core/drafts/unschedule"
 import { substackDraftUpdate } from "./core/drafts/update"
 import { substackInboxRead } from "./core/inbox/read"
+import { substackNoteCreate } from "./core/notes/create"
 import { substackPostRead } from "./core/posts/read"
 import { substackPublicationRead } from "./core/publication/read"
 import type { ToolSpec } from "./core"
@@ -22,4 +23,5 @@ export const ALL_TOOLS: ToolSpec[] = [
   substackDraftPublish,
   substackDraftSchedule,
   substackDraftUnschedule,
+  substackNoteCreate,
 ]

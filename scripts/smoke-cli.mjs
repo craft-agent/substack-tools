@@ -16,6 +16,7 @@ const WRITE_TOOLS = [
   "substack_draft_publish",
   "substack_draft_schedule",
   "substack_draft_unschedule",
+  "substack_note_create",
 ]
 
 function expect(condition, message) {

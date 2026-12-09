@@ -15,6 +15,7 @@ provides_tools:
   - substack_grant_read
   - substack_grant_revoke
   - substack_inbox_read
+  - substack_note_create
   - substack_post_read
   - substack_publication_read
 provides_hooks:

@@ -15,6 +15,7 @@ const WRITE_TOOLS = [
   "substack_draft_publish",
   "substack_draft_schedule",
   "substack_draft_unschedule",
+  "substack_note_create",
 ]
 
 /** The tool names the server lists when it is started with `args`. */
