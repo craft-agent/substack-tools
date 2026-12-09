@@ -1,15 +1,12 @@
-import { isRecord } from "../describe"
 import { markdownToDocument, type LocalImage } from "../document/from-markdown"
 import type { DocNode } from "../document/node"
 import { documentToMarkdown } from "../document/to-markdown"
 import { ToolError } from "../errors"
-import { isPositiveInteger } from "../posts/shape"
-import { failure } from "../substack/client-reply"
 import type { OwnPublication } from "../substack/own-publication"
 import { bodyPlanOf } from "./body-plan"
 import { bodyOf } from "./draft-body"
+import { draftReplyOf, requireRevision } from "./draft-checks"
 import { keptChange, keptNodesRefusal } from "./kept-guard"
-import { draftRevision } from "./revision"
 import type { Draft } from "./schemas"
 import { shapeDraft } from "./shape"
 import type { UpdatePlan } from "./update-plan"
@@ -30,27 +27,12 @@ export type DraftChange = {
   added: DocNode[]
 }
 
-/** The error of a reply that is not the draft asked for: nothing of it is echoed. */
-function notTheDraft(): ToolError {
-  return failure("upstream_error", "unexpected_reply", "The draft did not come back as the draft asked for.")
-}
-
 /** The refusal of a draft that is published: these tools change drafts only. */
 function publishedDraft(): ToolError {
   return new ToolError(
     "invalid_argument",
     "The draft is published, and a published post is not changed by these tools; a person edits it on Substack.",
     { details: { reason: "published" } },
-  )
-}
-
-/** The refusal of a draft that is not as it was when it was read, or whose revision is another draft's. */
-function staleRevision(): ToolError {
-  return new ToolError(
-    "stale",
-    "The draft is not as it was when it was read, or the revision is another draft's. Nothing was written. " +
-      "Read it again with `substack_draft_read` `view`, and start from what it holds now.",
-    { details: { reason: "revision" } },
   )
 }
 
@@ -72,11 +54,10 @@ function changedBody(reply: Record<string, unknown>, plan: UpdatePlan, markdown:
  * the draft's revision is not the one the call names. Nothing is sent and no file is read.
  */
 export function planDraftChange(reply: unknown, own: OwnPublication, plan: UpdatePlan): DraftChange {
-  if (!isRecord(reply) || !isPositiveInteger(reply.id) || reply.id !== plan.id) throw notTheDraft()
-  if (reply.is_published === true) throw publishedDraft()
-  const revision = draftRevision(reply)
-  if (revision !== plan.revision) throw staleRevision()
-  const current = shapeDraft(reply, own)
+  const draft = draftReplyOf(reply, plan.id)
+  if (draft.is_published === true) throw publishedDraft()
+  const revision = requireRevision(draft, plan.revision)
+  const current = shapeDraft(draft, own)
   if (plan.markdown === undefined) return { revision, current, localImages: [], dropped: [], added: [] }
-  return { revision, current, ...changedBody(reply, plan, plan.markdown) }
+  return { revision, current, ...changedBody(draft, plan, plan.markdown) }
 }
