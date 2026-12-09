@@ -9,7 +9,12 @@ const EXIT_USAGE = 2
 const UNKNOWN_TOOL = "unknown_nonexistent_read"
 const DRAFT_TOOL = "substack_draft_read"
 const DRAFT_METHOD = "view"
-const WRITE_TOOLS = ["substack_draft_create", "substack_draft_update", "substack_draft_publish"]
+const WRITE_TOOLS = [
+  "substack_draft_create",
+  "substack_draft_update",
+  "substack_draft_publish",
+  "substack_draft_unschedule",
+]
 
 /** The tool names the server lists when it is started with `args`. */
 async function toolNames(args) {

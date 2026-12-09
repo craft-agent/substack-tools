@@ -8,6 +8,7 @@ provides_tools:
   - substack_draft_create
   - substack_draft_publish
   - substack_draft_read
+  - substack_draft_unschedule
   - substack_draft_update
   - substack_grant_create
   - substack_grant_read
