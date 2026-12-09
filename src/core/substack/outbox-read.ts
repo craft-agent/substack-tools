@@ -14,7 +14,8 @@ export const MAX_UNSETTLED_SHOWN = 20
 /** A write whose outcome is unknown, as the account read shows it. */
 export type UnsettledWrite = {
   tool: string
-  publication: string
+  /** The publication's Substack host; null for a write that has none (a Note). */
+  publication: string | null
   draft: number | null
   /** The decisive step whose outcome is unknown: the last one that is `uncertain` or `sending`. */
   step: string

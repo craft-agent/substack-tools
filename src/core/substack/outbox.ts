@@ -28,8 +28,8 @@ const ID_BYTES = 16
 export type WriteMeta = {
   /** The tool's id. */
   tool: string
-  /** The publication's Substack host, `<subdomain>.substack.com`. */
-  publication: string
+  /** The publication's Substack host, `<subdomain>.substack.com`; absent while the write has no publication (a Note). */
+  publication?: string
   /** The draft the write changes; absent while there is none (a create). */
   draft?: number
 }
@@ -80,7 +80,7 @@ function invalid(what: string): ToolError {
 
 function checkMeta(meta: WriteMeta): void {
   if (!isName(meta.tool)) throw invalid("tool")
-  if (!isPublicationHost(meta.publication)) throw invalid("publication")
+  if (meta.publication !== undefined && !isPublicationHost(meta.publication)) throw invalid("publication")
   if (meta.draft !== undefined && !isDraftId(meta.draft)) throw invalid("draft")
 }
 
@@ -170,7 +170,7 @@ export function openOutbox(paths: LabelPaths, now: () => number): Outbox {
       const ledger: Ledger = {
         version: LEDGER_VERSION,
         tool: meta.tool,
-        publication: meta.publication,
+        publication: meta.publication ?? null,
         draft: meta.draft ?? null,
         started: timestamp(time),
         steps: [],

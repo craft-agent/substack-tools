@@ -11,7 +11,7 @@ import { writePrivateFile } from "./private-file"
 /** Fixtures the outbox tests share: a real outbox on a temporary state directory, and ledgers written by hand. */
 
 /** The write the tests make: a made-up tool on a made-up publication. */
-export const META: WriteMeta = { tool: "draft_create", publication: "ann.substack.com" }
+export const META = { tool: "draft_create", publication: "ann.substack.com" } satisfies WriteMeta
 
 /** A step's name in the tests. */
 export const STEP = "create_draft"

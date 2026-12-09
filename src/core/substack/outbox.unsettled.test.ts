@@ -113,4 +113,18 @@ describe("Outbox.unsettled", () => {
       { tool: META.tool, draft: 7, step: "create_draft", status: "uncertain" },
     ])
   })
+
+  test("names a write begun with no publication as null, and keeps its ledger when it is uncertain", async () => {
+    const temp = await open()
+    const entry = await temp.outbox.begin({ tool: "note_create" })
+    await toolError(
+      entry.step("post_note", DECISIVE, async () => {
+        throw uncertain("status", "A request failed.")
+      }),
+    )
+    await entry.close()
+    expect(await temp.outbox.unsettled()).toMatchObject([
+      { tool: "note_create", publication: null, draft: null, step: "post_note", status: "uncertain" },
+    ])
+  })
 })
