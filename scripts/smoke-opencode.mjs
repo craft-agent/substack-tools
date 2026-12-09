@@ -7,7 +7,7 @@ const PLUGIN = fileURLToPath(new URL("../dist/opencode.js", import.meta.url))
 const SERVER = fileURLToPath(new URL("../dist/mcp.js", import.meta.url))
 const DRAFT_TOOL = "substack_draft_read"
 const DRAFT_METHOD = "view"
-const WRITE_TOOLS = ["substack_draft_create", "substack_draft_update"]
+const WRITE_TOOLS = ["substack_draft_create", "substack_draft_update", "substack_draft_publish"]
 const PUBLISHING_SKILL = "substack-publishing"
 
 function expect(condition, message) {
