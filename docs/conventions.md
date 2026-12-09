@@ -1017,9 +1017,11 @@ needs:
   judged by how far it got. An image that may have been uploaded alone is
   not a write that happened: no draft points at it. The ledger names the
   tool, the publication, the draft and the times, and nothing of a title, a
-  body or a file. A write that ended known is removed from it; one that
-  ended `uncertain`, or whose call died, stays for 30 days, and the account
-  read names it, since a call that died told nobody.
+  body or a file. It names the publication only when the write has one: a Note
+  needs none, and an account that owns no publication can post one, so its
+  entry has none and the account read shows `null`. A write that ended known is
+  removed from it; one that ended `uncertain`, or whose call died, stays for 30
+  days, and the account read names it, since a call that died told nobody.
 - **An unsettled write stops no later one.** A write whose outcome is unknown
   stays in the ledger, and the next call of the same tool is not refused for
   it: the prompt names it, and the person who answers decides. Stopping needs
@@ -1031,6 +1033,19 @@ needs:
   Note the bound `unsettled` (the most earlier calls of the tool whose
   outcome is unknown). Both are measured from the call and the ledger, never
   from what the model says of them.
+- **A Note's `unsettled` counts the account's earlier Notes.** A Note has no
+  draft to count by, and no Note settles another, so the bound counts every
+  earlier call of the tool whose outcome is unknown. A grant can also bound
+  its `length`, the longest Note in characters, since the text is the whole
+  risk of a write whose every word is public at once.
+- **A Note is plain text.** Each line that is not blank is one paragraph, white
+  space inside a line is kept, and a bare `http://` or `https://` address
+  becomes a link; nothing else is marked, and Markdown is posted as written.
+  The Notes editor takes fewer kinds of node than a post's, a kind it lacks is
+  reported to fail on Substack's side, and the reference writes text, so a
+  document that only the editor of a post knows would be a guess. A Note is
+  at most 5,000 characters, counted as code points, and an empty one is
+  refused.
 - **A Note cannot be read back.** The tools read no Notes, so an uncertain
   Note says to look on Substack, and nothing more.
 
