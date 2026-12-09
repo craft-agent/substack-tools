@@ -4,13 +4,13 @@ import type { Draft } from "./schemas"
 import { BODY_LABEL } from "./write-facts"
 
 /** The audience that reaches every email subscriber. */
-export const EVERYONE = "everyone"
+const EVERYONE = "everyone"
 
 /** What a form calls a draft that has no title. */
 export const UNTITLED = "(untitled)"
 
 /** Who a release is emailed to when it has no narrower audience and the number of subscribers could not be read. */
-export const EVERY_SUBSCRIBER = "every email subscriber"
+const EVERY_SUBSCRIBER = "every email subscriber"
 
 /** The words of the `Email` fact of a release that emails nobody, and of one whose number of subscribers is not told. */
 const NO_EMAIL = "nobody; the post is on the web only"
@@ -48,6 +48,18 @@ export function emailFact(sendEmail: boolean, audience: string | null, count: nu
   return { label: "Email", value: { text, values: { count, audience } } }
 }
 
+/**
+ * Who a release is emailed to, in a sentence's words: every email subscriber when their number could not be read, else
+ * their number, narrowed by the audience unless it is everyone's.
+ */
+export function recipients(audience: string | null, count: number | null): string {
+  if (count === null) return EVERY_SUBSCRIBER
+  const subscribers = `${count} email ${count === 1 ? "subscriber" : "subscribers"}`
+  return audience === null || audience === EVERYONE
+    ? subscribers
+    : `those of ${subscribers} the audience ${audience} reaches`
+}
+
 /** The label of the fact that names when a draft is released. */
 const SCHEDULED_LABEL = "Scheduled for"
 
@@ -62,6 +74,11 @@ export function scheduledFact(times: readonly string[]): CallFact {
     label: SCHEDULED_LABEL,
     value: { text: "{count} releases, the first at {when}", values: { count: times.length, when } },
   }
+}
+
+/** The `Audience` fact of a draft: none when it has no audience. */
+export function audienceFacts(audience: string | null): CallFact[] {
+  return audience === null ? [] : [{ label: "Audience", value: audience }]
 }
 
 /** The `Body` fact of a release: how many words the body's text holds, as `1 word` or `42 words`. */
