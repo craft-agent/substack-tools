@@ -1,5 +1,6 @@
 import { imagesDigest } from "../images/summarize"
 import type { CallDescription, CallFact } from "../tool"
+import { draftFact } from "./release-facts"
 import type { Draft } from "./schemas"
 import type { UpdateResolution } from "./update-resolve"
 import { BODY_LABEL, imageFact, nodesFacts, publicationFact } from "./write-facts"
@@ -17,17 +18,6 @@ function effectFact({ scheduled_for, emails_on_release }: Draft): CallFact {
   if (scheduled_for === null) return { label: "Effect", value: { text: PRIVATE_EFFECT } }
   const email = emails_on_release === null ? "" : emails_on_release ? SCHEDULED_EMAILS : SCHEDULED_WITHOUT_EMAIL
   return { label: "Effect", value: { text: `${SCHEDULED_EFFECT}${email}`, values: { when: scheduled_for } } }
-}
-
-/** The `Draft` fact: the draft's title as it is now and its id. */
-function draftFact({ id, title }: Draft): CallFact {
-  return {
-    label: "Draft",
-    value:
-      title === null
-        ? { text: "(untitled) (id {id})", values: { id } }
-        : { text: "{title} (id {id})", values: { title, id } },
-  }
 }
 
 /** The `Body` fact: that the body is replaced, and how many characters (code points) the new one has. */
