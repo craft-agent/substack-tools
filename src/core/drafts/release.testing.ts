@@ -8,8 +8,9 @@ import { createFixture, type CreateFixture } from "./create.testing"
 import { API, prepublishReply, prepublishUrl, viewUrl } from "./drafts.testing"
 import { draftPublishInput, DRAFT_PUBLISH_ID, type DraftPublishInput } from "./publish-schemas"
 import { draftRevision } from "./revision"
+import { draftScheduleInput, type DraftScheduleInput } from "./schedule-schemas"
 import { draftUnscheduleInput, type DraftUnscheduleInput } from "./unschedule-schemas"
-import { DRAFT_ID, existingDraft, OLD_REVISION, scheduledDraft } from "./update.testing"
+import { changedBy, DRAFT_ID, existingDraft, OLD_REVISION, scheduledDraft } from "./update.testing"
 
 /** Fixtures the release tests share, beside the update's: a draft that can be published, and what Substack answers around it. */
 
@@ -20,11 +21,27 @@ export const PUBLISH_URL = `${API}/drafts/${DRAFT_ID}/publish`
 /** The request that cancels the draft's release, as it is written. */
 export const UNSCHEDULE_URL = `${API}/drafts/${DRAFT_ID}/scheduled_release`
 
+/** The request that makes the draft's release, as it is written: the cancellation's address, with a POST. */
+export const SCHEDULE_URL = UNSCHEDULE_URL
+
+/** The request that sets the draft's email setting, as it is written: the draft's own address, with a PUT. */
+export const SET_EMAIL_URL = viewUrl(DRAFT_ID)
+
 /** The reads a publication makes before it sends anything, in order: the profile, the draft and Substack's own checks of it. */
 export const PUBLISH_READS = [PROFILE_URL, viewUrl(DRAFT_ID), prepublishUrl(DRAFT_ID)]
 
 /** The reads a cancellation makes before it sends anything, in order: the profile and the draft. */
 export const UNSCHEDULE_READS = [PROFILE_URL, viewUrl(DRAFT_ID)]
+
+/** The reads a schedule makes before it sends anything, in order: the profile and the draft; Substack's checks are not read. */
+export const SCHEDULE_READS = UNSCHEDULE_READS
+
+/** The release time the schedule tests ask for, some days after the fixture's clock, as the call writes it: with an offset. */
+export const ASKED_AT = "2026-03-05T09:30:00+02:00"
+
+/** That moment as a result gives it, and as the request that makes the release sends it. */
+export const ASKED_ISO = "2026-03-05T07:30:00.000Z"
+export const ASKED_TRIGGER = "2026-03-05T07:30:00+00:00"
 
 /** When `scheduledDraft()` is to be released, as Substack gives it. */
 export const SCHEDULED_AT = "2026-12-20T08:00:00.000Z"
@@ -59,6 +76,25 @@ export function unscheduleArgs(parts: Record<string, unknown> = {}): DraftUnsche
   return draftUnscheduleInput.parse({ draft: String(DRAFT_ID), revision: SCHEDULED_REVISION, ...parts })
 }
 
+/**
+ * The tool's arguments for a schedule as a harness would send them, checked by the input schema; the draft is named
+ * as `existingDraft()` stands, for `ASKED_AT`, with an email, unless `parts` say otherwise.
+ */
+export function scheduleArgs(parts: Record<string, unknown> = {}): DraftScheduleInput {
+  return draftScheduleInput.parse({
+    draft: String(DRAFT_ID),
+    revision: OLD_REVISION,
+    at: ASKED_AT,
+    send_email: true,
+    ...parts,
+  })
+}
+
+/** The draft as it shows once it is scheduled for `ASKED_ISO`, with an email; `parts` replace or add keys. */
+export function releasedDraft(parts: Record<string, unknown> = {}): Record<string, unknown> {
+  return scheduledDraft(ASKED_ISO, parts)
+}
+
 /** What the fake answers besides the defaults. */
 export type ReleaseAnswers = {
   /** The draft, asked at every read of it; `existingDraft()` by default. */
@@ -71,6 +107,10 @@ export type ReleaseAnswers = {
   publish?: (request: FakeWrite) => unknown
   /** The reply to the request that cancels the release; `null` by default, since Substack's reply is not known. */
   unschedule?: (request: FakeWrite) => unknown
+  /** The reply to the request that sets the email setting; the draft with what was sent by default. */
+  setEmail?: (request: FakeWrite) => unknown
+  /** The reply to the request that makes the release; `null` by default, since Substack's reply is not known. */
+  schedule?: (request: FakeWrite) => unknown
   /** The profile; an admin of `ann` whose user id is 7 by default. */
   profile?: unknown
 }
@@ -95,12 +135,36 @@ export function cancelledAnswers(
   }
 }
 
+/**
+ * The answers of a draft that is `before()` until the request that makes its release is sent (`existingDraft()` by
+ * default), and `after()` from then on, even when that request fails; `schedule` is the reply to the request, `null`
+ * by default.
+ */
+export function scheduledAnswers(
+  after: () => unknown,
+  schedule: (request: FakeWrite) => unknown = () => null,
+  before: () => unknown = () => existingDraft(),
+): ReleaseAnswers {
+  let sent = false
+  return {
+    draft: () => (sent ? after() : before()),
+    schedule: (request) => {
+      sent = true
+      return schedule(request)
+    },
+  }
+}
+
 /** A create fixture whose fake call answers every read a release makes and records the requests that change something. */
 export type ReleaseFixture = CreateFixture & {
   /** The requests that publish, in order. */
   publishes(): FakeWrite[]
   /** The requests that cancel a release, in order. */
   unschedules(): FakeWrite[]
+  /** The requests that set the draft's email setting, in order. */
+  emailSettings(): FakeWrite[]
+  /** The requests that make a release, in order. */
+  schedules(): FakeWrite[]
 }
 
 /** A temporary place to publish a draft from: the create's fixture, answering as `answers` say. */
@@ -114,6 +178,8 @@ export async function releaseFixture(answers: ReleaseAnswers = {}): Promise<Rele
   const writes: Record<string, (request: FakeWrite) => unknown> = {
     [`POST ${PUBLISH_URL}`]: answers.publish ?? (() => publishedPost()),
     [`DELETE ${UNSCHEDULE_URL}`]: answers.unschedule ?? (() => null),
+    [`PUT ${SET_EMAIL_URL}`]: answers.setEmail ?? changedBy,
+    [`POST ${SCHEDULE_URL}`]: answers.schedule ?? (() => null),
   }
   const call = ownCall(
     (url) => {
@@ -137,8 +203,10 @@ export async function releaseFixture(answers: ReleaseAnswers = {}): Promise<Rele
   return {
     ...fixture,
     call,
-    publishes: () => call.writes.filter(({ method }) => method === "POST"),
+    publishes: () => call.writes.filter(({ method, url }) => method === "POST" && url.href === PUBLISH_URL),
     unschedules: () => call.writes.filter(({ method }) => method === "DELETE"),
+    emailSettings: () => call.writes.filter(({ method }) => method === "PUT"),
+    schedules: () => call.writes.filter(({ method, url }) => method === "POST" && url.href === SCHEDULE_URL),
   }
 }
 
