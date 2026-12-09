@@ -1,25 +1,28 @@
 ---
 name: substack-publishing
-description: 'Use when creating a new draft in the signed-in account''s own Substack publication from Markdown, changing the title, subtitle, body or audience of one that exists, or publishing a draft now, with or without an email to subscribers ("write this up as a Substack draft", "change the title of my draft", "publish this draft", "send this post to my subscribers"). Creating and changing a draft is private and publishes, schedules and emails nothing, and a person looks at it in Substack''s editor; publishing is public at once, cannot be undone, and is the person''s decision, including whether subscribers are emailed. Writes as the signed-in account, one write per call counted against its daily cap, and the person is asked first. Not for reading or listing drafts (use substack-drafts), for published posts (use substack-publication), for other publications (use substack-posts), for which accounts are set up (use substack-account), or for scheduling or unscheduling a post, which these tools do not do yet.'
+description: 'Use when creating a new draft in the signed-in account''s own Substack publication from Markdown, changing the title, subtitle, body or audience of one that exists, publishing a draft now, with or without an email to subscribers, or cancelling the scheduled release of a draft ("write this up as a Substack draft", "change the title of my draft", "publish this draft", "cancel the scheduled release of this post"). Creating and changing a draft is private and publishes, schedules and emails nothing; publishing is public at once, cannot be undone, and is the person''s decision, including whether subscribers are emailed; cancelling a release leaves the draft private. Each call is one write against the account''s daily cap, and the person is asked first. Not for reading or listing drafts (use substack-drafts), for published posts (use substack-publication), for other publications (use substack-posts), for which accounts are set up (use substack-account), or for scheduling a post, which these tools do not do yet.'
 metadata:
   toolset: publishing
 ---
 
 # Creating, changing and publishing Substack drafts
 
-| Tool                     | Does                                                                 | Writes |
-| ------------------------ | -------------------------------------------------------------------- | ------ |
-| `substack_draft_create`  | creates a private draft in the own publication                       | yes    |
-| `substack_draft_update`  | changes the title, subtitle, body or audience of a draft that exists | yes    |
-| `substack_draft_publish` | publishes a draft now, with or without an email to subscribers       | yes    |
+| Tool                        | Does                                                                 | Writes |
+| --------------------------- | -------------------------------------------------------------------- | ------ |
+| `substack_draft_create`     | creates a private draft in the own publication                       | yes    |
+| `substack_draft_update`     | changes the title, subtitle, body or audience of a draft that exists | yes    |
+| `substack_draft_publish`    | publishes a draft now, with or without an email to subscribers       | yes    |
+| `substack_draft_unschedule` | cancels the scheduled release of a draft, which stays private        | yes    |
 
 The tools act as the person's own Substack account, with a browser session's
 cookies. `substack_draft_create` makes one draft per call; the draft is private
 until it is published. `substack_draft_update` changes one draft per call (see
 "Changing a draft"). Neither publishes, schedules or emails anything.
-`substack_draft_publish` publishes one draft now (see "Publishing a draft"). Scheduling
-and unscheduling a release are not done by these tools yet. Each call is one
-write against the account's daily cap, and the person is asked before it runs.
+`substack_draft_publish` publishes one draft now (see "Publishing a draft").
+`substack_draft_unschedule` cancels the release of one scheduled draft (see
+"Cancelling a release"). Scheduling a release is not done by these tools yet.
+Each call is one write against the account's daily cap, and the person is asked
+before it runs.
 
 ## Arguments of `substack_draft_create`
 
@@ -62,6 +65,15 @@ which one was.
 | `account`     | no       | as for `substack_draft_create`                                                                   |
 
 `send_email` has no default: left out, the call fails as `invalid_argument`.
+
+## Arguments of `substack_draft_unschedule`
+
+| Argument      | Required | What it is                                                                                       |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `draft`       | yes      | the draft's id, as digits, as `substack_draft_read` takes it                                     |
+| `revision`    | yes      | the `revision` of the `substack_draft_read` `view` you started from: 32 lowercase hex characters |
+| `publication` | no       | as for `substack_draft_create`                                                                   |
+| `account`     | no       | as for `substack_draft_create`                                                                   |
 
 ## Writing the Markdown
 
@@ -126,9 +138,9 @@ which one was.
    unpublishes a post. Say so before you call.
 5. A draft that cannot be published is refused as `invalid_argument` with
    `details.reason`, and nothing is sent or counted as a write: `published` (it
-   is out already), `scheduled` (its release has to be cancelled first, which
-   these tools cannot do yet: tell the person to cancel it in Substack's
-   editor), `no_title`, `no_text` (give the draft one with
+   is out already), `scheduled` (its release has to be cancelled first with
+   `substack_draft_unschedule`, after asking the person, and the draft read
+   again for its new `revision`), `no_title`, `no_text` (give the draft one with
    `substack_draft_update`, then read it again for its new `revision`) and
    `prepublish` (Substack's own check names an error: `details.errors` lists
    their identifiers, at most 10; read them with `prepublish`, have them fixed,
@@ -137,6 +149,38 @@ which one was.
    Substack gave none), `email_requested` says what was asked, and the `note`
    says what was done. Tell the person that, with the link, and nothing more:
    whether the email went out is Substack's.
+
+## Cancelling a release
+
+1. Read the draft first with `substack_draft_read` `view`: it gives the draft's
+   `scheduled_for` and its `revision`. Pass that `revision` and the draft's id
+   as `draft`. If the draft has changed since, the call fails as `stale` and
+   sends nothing.
+2. Cancelling only removes the release: the draft stays a private draft, and
+   nothing is published or emailed. Its title, body and settings are not
+   touched. Ask the person before you call, and say when the release was to be.
+3. A draft that cannot be cancelled is refused as `invalid_argument` with
+   `details.reason`, and nothing is sent or counted as a write: `published` (it
+   is out already) and `not_scheduled` (nothing is scheduled, so there is
+   nothing to cancel).
+4. Substack's answer to the cancellation is not known, so the call reads the
+   draft once afterwards. The result's `cancelled` lists the release times the
+   draft held before, and `shown` says what the draft shows now:
+   - `cancelled`: it is not published and shows no release. Tell the person
+     the release is cancelled and the draft is private again.
+   - `still_scheduled`: Substack took the request, but the draft is not
+     published and still shows a release. Do not say it is cancelled and do
+     not call again; read the draft with `substack_draft_read` `view`, tell
+     the person what it shows and let them decide.
+   - `published`: the draft is published, whatever release times it still
+     lists, so the release may have gone out before the cancellation. Do not
+     say it is cancelled or private; read the draft with `substack_draft_read`
+     `view` and tell the person.
+   - `unread`: Substack took the request, but the draft could not be read
+     afterwards, so `draft` is null. Say that, and read the draft with
+     `substack_draft_read` `view` to see whether a release is left.
+5. After a cancellation a later change needs the draft read again for its new
+   `revision`.
 
 ## What the person is shown
 
@@ -159,6 +203,14 @@ and any earlier call of this tool on the draft whose outcome is unknown. Such a
 call does not stop the new one, and the person decides: when one is named, look
 at `substack_publication_read` `published` first to see whether the post is out
 already, and tell the person what you found. A publication is asked every time.
+
+Before `substack_draft_unschedule` runs, the person sees the publication, that
+the release is cancelled and the draft stays private, when it was to be
+released (the first time, with a count, when there are several), the draft's
+title and id, and any earlier call of this tool on the draft whose outcome is
+unknown. Such a call does not stop the new one: when one is named, read the
+draft first and tell the person what it shows. An answer to a cancellation may
+be remembered for the publication; it never covers a publish.
 
 A prompt shows only the beginning of a long body. When the body is longer than
 about 2,000 characters, the person must have agreed to the full text in the
@@ -207,10 +259,11 @@ for its new `revision`.
   document (`unconverted`), an image is refused, or a change cannot be made:
   `published`, `kept_nodes_changed` (see "Changing a draft"), or, for
   `substack_draft_publish`, `scheduled`, `no_title`, `no_text` and `prepublish`
-  (see "Publishing a draft"). Nothing was sent. Fix what the message names and
-  call again; the person is asked again.
-- `stale` with `details.reason` `revision` (`substack_draft_update` and
-  `substack_draft_publish`): the draft is not as it was when you read it, or the
+  (see "Publishing a draft"), or, for `substack_draft_unschedule`, `published`
+  and `not_scheduled` (see "Cancelling a release"). Nothing was sent. Fix what
+  the message names and call again; the person is asked again.
+- `stale` with `details.reason` `revision` (`substack_draft_update`,
+  `substack_draft_publish` and `substack_draft_unschedule`): the draft is not as it was when you read it, or the
   `revision` is another draft's. Nothing was written. Read it again with
   `substack_draft_read` `view`, look at what changed, and ask the person whether
   the change, or the publication, still makes sense before you start from the
@@ -243,6 +296,14 @@ for its new `revision`.
   `details.draft` is its id. Look at `substack_publication_read` `published` to
   see whether the post is out, and leave it to the person to decide what to do
   next.
+- `uncertain` from `substack_draft_unschedule`: the release **may have been
+  cancelled**. Never cancel it again, and never repeat the call to be safe.
+  Report the error to the person with its hint, which is only what one look
+  afterwards showed; `details.look` is `cancelled` (the draft shows no release),
+  `scheduled` (it still shows one), `published` (it is published now) or
+  `failed` (it could not be read).
+  `details.draft` is its id. Read it with `substack_draft_read` `view` to see
+  what it shows, and leave it to the person to decide what to do next.
 - In each case the account read lists the write as one whose outcome is
   unknown.
 - `upstream_error` with `details.reason` `image_upload`: an image may or may not
