@@ -48,6 +48,22 @@ export function emailFact(sendEmail: boolean, audience: string | null, count: nu
   return { label: "Email", value: { text, values: { count, audience } } }
 }
 
+/** The label of the fact that names when a draft is released. */
+const SCHEDULED_LABEL = "Scheduled for"
+
+/**
+ * The `Scheduled for` fact of the release times of a draft that is scheduled, sorted: the time when there is one, else
+ * how many releases there are and the first time.
+ */
+export function scheduledFact(times: readonly string[]): CallFact {
+  const [when = ""] = times
+  if (times.length === 1) return { label: SCHEDULED_LABEL, value: { text: "{when}", values: { when } } }
+  return {
+    label: SCHEDULED_LABEL,
+    value: { text: "{count} releases, the first at {when}", values: { count: times.length, when } },
+  }
+}
+
 /** The `Body` fact of a release: how many words the body's text holds, as `1 word` or `42 words`. */
 export function wordsFact(words: number): CallFact {
   return {

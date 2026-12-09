@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { UnsettledWrite } from "../substack/outbox-read"
-import { draftFact, emailFact, unsettledFacts, wordsFact } from "./release-facts"
+import { draftFact, emailFact, scheduledFact, unsettledFacts, wordsFact } from "./release-facts"
 import type { Draft } from "./schemas"
 
 /** An unsettled write sent at `at`. */
@@ -60,6 +60,29 @@ describe("the Body fact of a release", () => {
     expect(wordsFact(42)).toEqual({ label: "Body", value: { text: "{words} words", values: { words: 42 } } })
     expect(wordsFact(1).value).toEqual({ text: "{words} word", values: { words: 1 } })
     expect(wordsFact(0).value).toEqual({ text: "{words} words", values: { words: 0 } })
+  })
+})
+
+describe("the Scheduled for fact", () => {
+  test("gives the time itself for one release", () => {
+    expect(scheduledFact(["2026-12-20T08:00:00.000Z"])).toEqual({
+      label: "Scheduled for",
+      value: { text: "{when}", values: { when: "2026-12-20T08:00:00.000Z" } },
+    })
+  })
+
+  test("counts the releases and gives the first time for several", () => {
+    expect(scheduledFact(["2026-12-20T08:00:00.000Z", "2026-12-21T08:00:00.000Z"])).toEqual({
+      label: "Scheduled for",
+      value: {
+        text: "{count} releases, the first at {when}",
+        values: { count: 2, when: "2026-12-20T08:00:00.000Z" },
+      },
+    })
+    expect(scheduledFact(["a", "b", "c"]).value).toEqual({
+      text: "{count} releases, the first at {when}",
+      values: { count: 3, when: "a" },
+    })
   })
 })
 
