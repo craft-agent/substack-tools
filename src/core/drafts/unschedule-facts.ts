@@ -1,5 +1,6 @@
+import { unsettledFacts } from "../substack/unsettled"
 import type { CallDescription } from "../tool"
-import { draftFact, scheduledFact, unsettledFacts } from "./release-facts"
+import { draftFact, scheduledFact } from "./release-facts"
 import type { UnscheduleResolution } from "./unschedule-resolve"
 import { publicationFact } from "./write-facts"
 

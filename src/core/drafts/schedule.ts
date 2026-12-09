@@ -1,4 +1,5 @@
 import { substackCall } from "../substack/call"
+import { countUnsettled } from "../substack/unsettled"
 import { ANY_TARGET } from "../targets"
 import { defineTool } from "../tool"
 import { draftId } from "./draft-id"
@@ -14,7 +15,7 @@ import {
   type DraftScheduleOutput,
 } from "./schedule-schemas"
 import { scheduleWithConsent } from "./schedule-send"
-import { countUnsettled, EMAIL_BOUND, UNSETTLED_BOUND } from "./unsettled"
+import { EMAIL_BOUND, UNSETTLED_BOUND } from "./unsettled"
 
 /** Schedules the release of a draft of the account's own publication at a time the call names, with or without an email to subscribers. */
 export const substackDraftSchedule = defineTool({

@@ -1,4 +1,3 @@
-import type { UnsettledWrite } from "../substack/outbox-read"
 import type { CallFact } from "../tool"
 import type { Draft } from "./schemas"
 import { BODY_LABEL } from "./write-facts"
@@ -15,9 +14,6 @@ const EVERY_SUBSCRIBER = "every email subscriber"
 /** The words of the `Email` fact of a release that emails nobody, and of one whose number of subscribers is not told. */
 const NO_EMAIL = "nobody; the post is on the web only"
 const EVERY_SUBSCRIBER_UNCOUNTED = `${EVERY_SUBSCRIBER}; their number could not be read`
-
-/** The label of the fact that names the earlier calls whose outcome is unknown. */
-const EARLIER_CALL_LABEL = "Earlier call"
 
 /** The `Draft` fact: the draft's title as it is now and its id. */
 export function draftFact({ id, title }: Draft): CallFact {
@@ -87,23 +83,4 @@ export function wordsFact(words: number): CallFact {
     label: BODY_LABEL,
     value: { text: words === 1 ? "{words} word" : "{words} words", values: { words } },
   }
-}
-
-/** The `Earlier call` fact: none for no unsettled write, else how many have an unknown outcome and when the latest was sent. */
-export function unsettledFacts(writes: readonly UnsettledWrite[]): CallFact[] {
-  const [first, ...rest] = writes
-  if (first === undefined) return []
-  if (rest.length === 0) {
-    return [{ label: EARLIER_CALL_LABEL, value: { text: "outcome unknown, sent {at}", values: { at: first.at } } }]
-  }
-  const latest = writes.reduce((a, b) => (Date.parse(b.at) > Date.parse(a.at) ? b : a)).at
-  return [
-    {
-      label: EARLIER_CALL_LABEL,
-      value: {
-        text: "{count} with an unknown outcome, the latest sent {at}",
-        values: { count: writes.length, at: latest },
-      },
-    },
-  ]
 }

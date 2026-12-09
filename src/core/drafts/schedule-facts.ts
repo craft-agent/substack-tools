@@ -1,5 +1,6 @@
+import { unsettledFacts } from "../substack/unsettled"
 import type { CallDescription, CallFact } from "../tool"
-import { audienceFacts, draftFact, emailFact, recipients, UNTITLED, unsettledFacts, wordsFact } from "./release-facts"
+import { audienceFacts, draftFact, emailFact, recipients, UNTITLED, wordsFact } from "./release-facts"
 import type { ReleaseTime } from "./release-time"
 import type { ScheduleResolution } from "./schedule-resolve"
 import { publicationFact } from "./write-facts"

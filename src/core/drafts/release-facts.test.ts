@@ -1,20 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { UnsettledWrite } from "../substack/outbox-read"
-import { draftFact, emailFact, scheduledFact, unsettledFacts, wordsFact } from "./release-facts"
+import { draftFact, emailFact, scheduledFact, wordsFact } from "./release-facts"
 import type { Draft } from "./schemas"
-
-/** An unsettled write sent at `at`. */
-function write(at: string): UnsettledWrite {
-  return {
-    tool: "substack_draft_publish",
-    publication: "ann.substack.com",
-    draft: 7,
-    step: "publish",
-    status: "uncertain",
-    started: at,
-    at,
-  }
-}
 
 describe("the Email fact", () => {
   test("says nobody, and that the post is on the web only, when no email is sent, whatever the rest says", () => {
@@ -83,38 +69,6 @@ describe("the Scheduled for fact", () => {
       text: "{count} releases, the first at {when}",
       values: { count: 3, when: "a" },
     })
-  })
-})
-
-describe("the Earlier call fact", () => {
-  test("is none when there is no earlier call", () => {
-    expect(unsettledFacts([])).toEqual([])
-  })
-
-  test("says that the outcome is unknown, and when it was sent, for one", () => {
-    expect(unsettledFacts([write("2026-03-01T11:59:00.000Z")])).toEqual([
-      {
-        label: "Earlier call",
-        value: { text: "outcome unknown, sent {at}", values: { at: "2026-03-01T11:59:00.000Z" } },
-      },
-    ])
-  })
-
-  test("counts them and says when the latest was sent, whatever order they come in", () => {
-    const early = write("2026-03-01T11:00:00.000Z")
-    const late = write("2026-03-01T11:59:00.000Z")
-    const middle = write("2026-03-01T11:30:00.000Z")
-    const expected = [
-      {
-        label: "Earlier call",
-        value: {
-          text: "{count} with an unknown outcome, the latest sent {at}",
-          values: { count: 3, at: "2026-03-01T11:59:00.000Z" },
-        },
-      },
-    ]
-    expect(unsettledFacts([late, middle, early])).toEqual(expected)
-    expect(unsettledFacts([early, middle, late])).toEqual(expected)
   })
 })
 

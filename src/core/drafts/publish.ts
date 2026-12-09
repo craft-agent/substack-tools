@@ -1,4 +1,5 @@
 import { substackCall } from "../substack/call"
+import { countUnsettled } from "../substack/unsettled"
 import { ANY_TARGET } from "../targets"
 import { defineTool } from "../tool"
 import { draftId } from "./draft-id"
@@ -8,7 +9,7 @@ import { resolvePublish } from "./publish-resolve"
 import { DRAFT_PUBLISH_ID, draftPublishInput, draftPublishOutput, type DraftPublishOutput } from "./publish-schemas"
 import { publishWithConsent } from "./publish-send"
 import { REVISION_LENGTH } from "./revision"
-import { countUnsettled, EMAIL_BOUND, UNSETTLED_BOUND } from "./unsettled"
+import { EMAIL_BOUND, UNSETTLED_BOUND } from "./unsettled"
 
 /** Publishes a draft of the account's own publication now, as the draft was read, with or without an email to subscribers. */
 export const substackDraftPublish = defineTool({

@@ -1,6 +1,7 @@
+import { unsettledFacts } from "../substack/unsettled"
 import type { CallDescription } from "../tool"
 import type { PublishResolution } from "./publish-resolve"
-import { audienceFacts, draftFact, emailFact, recipients, UNTITLED, unsettledFacts, wordsFact } from "./release-facts"
+import { audienceFacts, draftFact, emailFact, recipients, UNTITLED, wordsFact } from "./release-facts"
 import { publicationFact } from "./write-facts"
 
 /** The words of the `Effect` fact of a publication: it is public at once, whoever is emailed. */
