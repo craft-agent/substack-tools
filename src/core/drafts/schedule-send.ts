@@ -12,6 +12,7 @@ import {
   signedInPublication,
   type OwnPublication,
 } from "../substack/own-publication"
+import { uncertainWrite } from "../substack/uncertain-write"
 import { confirmWrite, type ToolContext, type ToolSpec } from "../tool"
 import { PUBLISHED_HINT, readRelease, type ReleaseShown, UNREAD_HINT } from "./release-look"
 import { releaseTime } from "./release-time"
@@ -19,7 +20,6 @@ import { confirmMessage } from "./schedule-facts"
 import { planSchedule, schedulable, type SchedulePlan } from "./schedule-plan"
 import { resolveSchedule } from "./schedule-resolve"
 import { DRAFT_SCHEDULE_ID, type DraftScheduleInput, type DraftScheduleOutput } from "./schedule-schemas"
-import { uncertainWrite } from "./uncertain-write"
 
 /** The ledger's name for the request that sets the draft's email setting. */
 const SET_EMAIL_STEP = "set_email"

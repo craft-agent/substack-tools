@@ -9,11 +9,11 @@ import {
   signedInPublication,
   type OwnPublication,
 } from "../substack/own-publication"
+import { uncertainWrite } from "../substack/uncertain-write"
 import type { ToolContext } from "../tool"
 import { PUBLISHED_HINT, readRelease, type ReleaseShown, UNREAD_HINT } from "./release-look"
 import { cancellable, planUnschedule, type UnschedulePlan } from "./unschedule-plan"
 import { DRAFT_UNSCHEDULE_ID, type DraftUnscheduleInput, type DraftUnscheduleOutput } from "./unschedule-schemas"
-import { uncertainWrite } from "./uncertain-write"
 
 /** The ledger's name for the request that cancels the release, which is the write itself. */
 const UNSCHEDULE_STEP = "unschedule"

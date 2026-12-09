@@ -1,6 +1,7 @@
 import { imageScope } from "../images/scope"
 import { summarizeImages, type ImageSummary } from "../images/summarize"
 import type { SubstackCall } from "../substack/call"
+import { sharedWhileRunning } from "../substack/in-flight"
 import {
   namedPublication,
   ownSubstackHost,
@@ -9,7 +10,6 @@ import {
 } from "../substack/own-publication"
 import { ANY_TARGET } from "../targets"
 import type { ToolContext } from "../tool"
-import { sharedWhileRunning } from "./in-flight"
 import { planDraftChange, type DraftChange } from "./update-change"
 import { planUpdate, type UpdatePlan } from "./update-plan"
 import type { DraftUpdateInput } from "./update-schemas"

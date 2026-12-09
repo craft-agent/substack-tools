@@ -14,11 +14,11 @@ import {
   type OwnPublication,
 } from "../substack/own-publication"
 import type { WriteEntry } from "../substack/outbox"
+import { uncertainWrite } from "../substack/uncertain-write"
 import type { ToolContext } from "../tool"
 import { uploadImages } from "./image-upload"
 import { canonicalBody, draftRevision, textOf } from "./revision"
 import { shapeDraft } from "./shape"
-import { uncertainWrite } from "./uncertain-write"
 import { planDraftChange, type DraftChange } from "./update-change"
 import { planUpdate, type UpdatePlan } from "./update-plan"
 import { DRAFT_UPDATE_ID, type DraftUpdateInput, type DraftUpdateOutput } from "./update-schemas"

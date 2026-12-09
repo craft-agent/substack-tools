@@ -11,6 +11,7 @@ import {
   signedInPublication,
   type OwnPublication,
 } from "../substack/own-publication"
+import { uncertainWrite } from "../substack/uncertain-write"
 import { confirmWrite, type ToolContext, type ToolSpec } from "../tool"
 import { checksOf, unexpectedChecks } from "./prepublish"
 import { confirmMessage } from "./publish-facts"
@@ -18,7 +19,6 @@ import { noteOf, postOf } from "./publish-post"
 import { planPublish, publishable, type PublishPlan } from "./publish-plan"
 import { resolvePublish } from "./publish-resolve"
 import { DRAFT_PUBLISH_ID, type DraftPublishInput, type DraftPublishOutput } from "./publish-schemas"
-import { uncertainWrite } from "./uncertain-write"
 
 /** The ledger's name for the request that publishes the draft, which is the write itself. */
 const PUBLISH_STEP = "publish"

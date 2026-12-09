@@ -1,6 +1,7 @@
 import { imageScope } from "../images/scope"
 import { summarizeImages, type ImageSummary } from "../images/summarize"
 import type { SubstackCall } from "../substack/call"
+import { sharedWhileRunning } from "../substack/in-flight"
 import {
   namedPublication,
   ownSubstackHost,
@@ -10,7 +11,6 @@ import {
 import { ANY_TARGET } from "../targets"
 import type { ToolContext } from "../tool"
 import { planCreate } from "./create-plan"
-import { sharedWhileRunning } from "./in-flight"
 import type { DraftCreateInput } from "./write-schemas"
 
 /**
