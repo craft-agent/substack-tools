@@ -90,7 +90,11 @@ title or a link.
 - `unauthenticated`: the cookies are missing or Substack refused the session.
   The error's `details.recovery_command` is a command the person runs in a
   terminal; relay it and never ask for cookies in the conversation. Nothing is
-  retried until the cookies change.
+  retried until the cookies change. With `details.reason` `reauthentication` the
+  session still works and Substack wants the person to confirm that it is them
+  before this one call: `details.recovery_command` is then a command that asks
+  Substack for a code and takes it from the person in their terminal. Relay it,
+  never ask for the code, and do not call again until they have run it.
 - `rate_limited`: the account reached a cap, or Substack asked it to wait.
   `details.retry_at` says until when; do not retry earlier.
 - `upstream_error`: Substack answered with something that is not understood,

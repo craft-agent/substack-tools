@@ -413,7 +413,12 @@ for its new `revision`.
   draft has that id in this publication; do not guess other ids.
 - `unauthenticated`: the cookies are missing or Substack refused the session.
   The error's `details.recovery_command` is a command the person runs in a
-  terminal; relay it and never ask for cookies in the conversation.
+  terminal; relay it and never ask for cookies in the conversation. With
+  `details.reason` `reauthentication` the session still works and Substack wants
+  the person to confirm that it is them before this one call:
+  `details.recovery_command` is then a command that asks Substack for a code and
+  takes it from the person in their terminal. Relay it, never ask for the code,
+  and do not call again until they have run it.
 - A person who declines at the prompt does not want the draft, the change or the
   publication. Do not ask for it again.
 
