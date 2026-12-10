@@ -25,6 +25,7 @@ import { promptTranslator, promptWords } from "../entry/words"
 import { PROJECT } from "../project"
 import { ACCOUNT_FLAG, usageError } from "./command-args"
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandIo } from "./command-io"
+import { runConfirmCommand } from "./confirm"
 import { runLoginCommand } from "./login"
 import { runRemoveCommand } from "./remove"
 
@@ -94,7 +95,7 @@ function parseCommand(argv: string[], io: Pick<CliIo, "specs" | "env" | "profile
   if (name !== "run" && name !== "target") {
     const given = name === undefined ? "No command given" : `Unknown command "${name}"`
     throw usageError(
-      `${given}; use list, run <tool-id> --cwd <dir> [${PIN_FLAG} <hex>], target <tool-id> --cwd <dir> [${LANGUAGE_FLAG} <tag>] [${HARNESS_LANGUAGE_FLAG} <tag>], login [${ACCOUNT_FLAG} <label>] or remove ${ACCOUNT_FLAG} <label>.`,
+      `${given}; use list, run <tool-id> --cwd <dir> [${PIN_FLAG} <hex>], target <tool-id> --cwd <dir> [${LANGUAGE_FLAG} <tag>] [${HARNESS_LANGUAGE_FLAG} <tag>], login [${ACCOUNT_FLAG} <label>], confirm [${ACCOUNT_FLAG} <label>] or remove ${ACCOUNT_FLAG} <label>.`,
     )
   }
 
@@ -227,6 +228,7 @@ function errorDetail(error: unknown): string {
 /** The commands a person runs to manage the package's accounts, which print plain text rather than a JSON document. */
 const PERSON_COMMANDS: Partial<Record<string, (argv: string[], io: CliIo) => Promise<number>>> = {
   login: runLoginCommand,
+  confirm: runConfirmCommand,
   remove: runRemoveCommand,
 }
 
@@ -261,8 +263,9 @@ const PERSON_COMMANDS: Partial<Record<string, (argv: string[], io: CliIo) => Pro
  * as flags or `<envPrefix>_<OPTION>` variables, and `run` and `target` hand their
  * values to the tool as `options`. Standard output carries only the JSON document; a
  * mistake in the command line is one line on standard error and `EXIT_USAGE`.
- * `login` and `remove` are for a person managing the accounts' local state
- * (see `PERSON_COMMANDS`). Resolves to the exit code.
+ * `login` and `remove` are for a person managing the accounts' local state,
+ * and `confirm` for a person giving Substack the code it asks for before it
+ * releases a post (see `PERSON_COMMANDS`). Resolves to the exit code.
  */
 export async function runCli(argv: string[], io: CliIo): Promise<number> {
   const [name, ...rest] = argv
