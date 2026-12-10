@@ -78,12 +78,15 @@ written. `uncertain` means the call said the write may have reached Substack;
 
 ## Recovery belongs to the person
 
-`login` and `remove` are commands a person runs in a terminal, never tools, and
-never run by you. `login` reads the cookie string
+`login`, `confirm` and `remove` are commands a person runs in a terminal, never
+tools, and never run by you. `login` reads the cookie string
 `substack.sid=…; substack.lli=…` from standard input, or the person sets
 `SUBSTACK_TOOLS_COOKIES_<LABEL>` (`SUBSTACK_TOOLS_COOKIES_DEFAULT` for
-`default`) in the environment. Present the returned step first; read the status
-again once the person says it is done.
+`default`) in the environment. `confirm` is the command another tool's error
+names when Substack wants the person to show that they are there: it has
+Substack send them a code and takes it from them in their terminal. This read
+cannot tell that Substack will ask for it. Present the returned step first; read
+the status again once the person says it is done.
 
 The cookies are the account: whoever holds them is signed in as it. Never ask
 for them in chat, accept them in a message, or pass them as a tool argument,

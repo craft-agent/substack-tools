@@ -38,8 +38,9 @@ package's command line
 each takes `--state-dir <path>` when the state root is not the default.
 
 ```sh
-substack-tools-cli login [--account <label>]  # check the cookies with Substack and store them
-substack-tools-cli remove --account <label>   # delete an account's local state
+substack-tools-cli login [--account <label>]    # check the cookies with Substack and store them
+substack-tools-cli confirm [--account <label>]  # give Substack the code it asks for before it releases a post
+substack-tools-cli remove --account <label>     # delete an account's local state
 ```
 
 `login` asks for the cookie string without echoing it on a terminal, or reads
@@ -50,6 +51,23 @@ saying who. When Substack does not accept the cookies, limits the account or
 does not answer, nothing is stored and an older cookie file stays as it was.
 With `SUBSTACK_TOOLS_COOKIES_<LABEL>` set it checks those cookies the same
 way and stores nothing.
+
+`confirm` is for the day Substack answers a request with a refusal of the type
+`reauthentication_required`, as it did for scheduling a release, while the
+session still reads and writes drafts. Substack then wants the person to show
+that they are there, with a code it emails to the account's address or an
+authenticator app shows, and signing in again does not do it. The command asks
+Substack on the host of the account's own publication to start the
+confirmation (`--publication <name>` picks the publication when the account
+has several), says where the code comes from, then takes the code without
+echoing it on a terminal, or piped, and sends it. White space in the code is
+dropped, and the code is never an argument. On a terminal a code Substack does
+not take can be typed again, up to three tries in all, and the start, which
+sends an email, is sent once; a pipe gets one try. Its two requests are two
+calls of the account, each counted as a write and a gap apart, with the typing
+between them. When Substack asks for no confirmation the command says so and
+reads nothing. Once it confirms, what Substack refused can be tried again;
+how long a confirmation lasts is not known.
 
 `remove` asks you to type the label back, or takes `--yes` where there is no
 terminal, and refuses while a call for the account is running. The variable,
@@ -73,4 +91,6 @@ request: where its cookies come from, whether Substack refused them, a
 running rate limit, the calls used against the caps, and the one step to take
 next. When that step is signing in again, it gives the `login` command to
 run, and an error from any other tool that needs it carries the same command
-in `details.recovery_command`.
+in `details.recovery_command`. An error with `details.reason`
+`reauthentication` carries the `confirm` command there instead: the session is
+fine, and Substack wants the person confirmed before that one call.
