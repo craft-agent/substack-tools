@@ -756,6 +756,16 @@ and every entry point checks them the same way.
   `reauthentication`, and its `details.recovery_command` is the command a
   person runs to confirm. It is no verdict on the session, so nothing is
   remembered, the profile is not asked and other calls go on.
+- **Any other refusal names Substack's word for it.** A reply from a
+  Substack host whose status is outside 2xx, other than a rate limit or a
+  challenge, gives `details.substack_type` when its body (4,096 bytes at
+  most) is a JSON object whose `type` is a word: lower-case letters, digits
+  and underscores, starting with a letter, 64 characters at most. The code,
+  the reason and the message stay the client's. Only that word is kept:
+  Substack's own sentence is in the account's language and was seen to name
+  the wrong way out, and a word cannot carry text into a conversation. A
+  refusal the client did not know otherwise takes many runs to explain; its
+  word tells it in one.
 - **A person confirms, never a tool.** The `confirm` command asks Substack to
   start its confirmation on the host of the account's own publication, takes
   the code Substack emails, or an authenticator app shows, from standard input

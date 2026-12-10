@@ -36,8 +36,11 @@ const REAUTHENTICATION_TYPE = "reauthentication_required"
 /** The `details.reason` of a request Substack wants the person confirmed for. */
 export const REAUTHENTICATION_REASON = "reauthentication"
 
-/** The most bytes of a refusal's body that are looked at for `REAUTHENTICATION_TYPE`. */
+/** The most bytes of a refusal's body that are looked at for its `type`. */
 const REFUSAL_BODY_MAX_BYTES = 4096
+
+/** A refusal's `type` that is kept: a word, never text Substack wrote for a person. */
+const REFUSAL_TYPE = /^[a-z][a-z0-9_]{0,63}$/
 
 /** A reply of this content type may be a bot-protection page. */
 const HTML_CONTENT_TYPE = "text/html"
@@ -100,20 +103,26 @@ export function reauthenticationRequired(at: string, status: number): ToolError 
   return failure("unauthenticated", REAUTHENTICATION_REASON, message, { status })
 }
 
-/** Whether a refusal's body is a JSON object of the type `REAUTHENTICATION_TYPE`; a longer body is not looked at. */
-function asksForReauthentication(body: Buffer): boolean {
-  if (body.length > REFUSAL_BODY_MAX_BYTES) return false
+/**
+ * The `type` of a refusal from Substack: the word a JSON object body gives
+ * as its `type`, when the reply comes from a Substack host and its body is no
+ * longer than `REFUSAL_BODY_MAX_BYTES`. Nothing else of the body is read.
+ */
+function refusalType(response: TransportResponse, url: URL): string | undefined {
+  if (!isSubstackHost(url.hostname) || response.body.length > REFUSAL_BODY_MAX_BYTES) return undefined
   try {
-    const parsed: unknown = JSON.parse(body.toString("utf8"))
-    return (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      !Array.isArray(parsed) &&
-      (parsed as { type?: unknown }).type === REAUTHENTICATION_TYPE
-    )
+    const parsed: unknown = JSON.parse(response.body.toString("utf8"))
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined
+    const type = (parsed as { type?: unknown }).type
+    return typeof type === "string" && REFUSAL_TYPE.test(type) ? type : undefined
   } catch {
-    return false
+    return undefined
   }
+}
+
+/** `details` with the refusal's `type` as `substack_type`, when it has one. */
+function withType(details: ErrorDetails, type: string | undefined): ErrorDetails {
+  return type === undefined ? details : { ...details, substack_type: type }
 }
 
 function retryAfterSeconds(header: string | undefined): number {
@@ -141,7 +150,9 @@ function failed(error: ToolError, rateLimitedUntil?: number): Judgement {
  * bot-protection challenge, a refusal (401 or 403) from Substack whose JSON
  * body has the type `reauthentication_required` (`unauthenticated`, no verdict
  * on the session), any other refusal (left to the caller), `not_found`, any
- * other status outside 2xx, and a body that is not JSON.
+ * other status outside 2xx, and a body that is not JSON. The refusal, the
+ * `not_found` and the other status give `details.substack_type` when
+ * Substack's body names its type (see `refusalType`).
  * `write` is true for a request that changes something. For it, a 2xx with
  * no body at all is `null`. What leaves open whether it was carried out is
  * `uncertain` instead of `upstream_error`: a status outside 2xx that is not
@@ -161,17 +172,22 @@ export function judgeReply(response: TransportResponse, url: URL, now: number, w
     const message = `${at} answered with a bot-protection challenge, which is not solved; try again later.`
     return failed(failure("upstream_error", "challenge", message))
   }
+  const ok = status >= 200 && status < 300
+  const type = ok ? undefined : refusalType(response, url)
   if (REFUSED_STATUSES.has(status)) {
-    if (isSubstackHost(url.hostname) && asksForReauthentication(response.body)) {
-      return failed(reauthenticationRequired(at, status))
-    }
+    if (type === REAUTHENTICATION_TYPE) return failed(reauthenticationRequired(at, status))
     const message = `${at} is not available to this account.`
-    return { kind: "refused", status, forbidden: new ToolError("forbidden", message, { details: { status } }) }
+    const forbidden = new ToolError("forbidden", message, { details: withType({ status }, type) })
+    return { kind: "refused", status, forbidden }
   }
-  if (status === NOT_FOUND) return failed(new ToolError("not_found", `${at} was not found.`))
-  if (status < 200 || status >= 300) {
+  if (status === NOT_FOUND) {
+    const options = type === undefined ? {} : { details: { substack_type: type } }
+    return failed(new ToolError("not_found", `${at} was not found.`, options))
+  }
+  if (!ok) {
     const refused = status >= CLIENT_ERROR_MIN && status <= CLIENT_ERROR_MAX
-    return failed(upstreamOrUncertain(write && !refused, "status", `${at} answered with status ${status}.`, { status }))
+    const message = `${at} answered with status ${status}.`
+    return failed(upstreamOrUncertain(write && !refused, "status", message, withType({ status }, type)))
   }
   if (write && response.body.length === 0) return { kind: "ok", value: null }
   try {
