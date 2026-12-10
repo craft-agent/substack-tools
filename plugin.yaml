@@ -1,5 +1,5 @@
 name: substack-tools
-version: 0.0.0
+version: 0.1.0
 description: "Unofficial Substack tools for coding agents: posts, inbox, stats, drafts, publishing and Notes."
 manifest_version: 1
 requires_hermes: ">=0.22"
