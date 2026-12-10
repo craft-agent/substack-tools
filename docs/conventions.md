@@ -765,7 +765,8 @@ and every entry point checks them the same way.
   right to publish.
 - **A confirmation replaces no cookie.** Substack's replies set the session
   cookie again to the value it has, so the rule that no reply's cookie is kept
-  stands. How long a confirmation lasts is not known.
+  stands. How long a confirmation lasts is not known; one was still good
+  nearly six hours later.
 - **A bot-protection challenge is reported as what it is**:
   `upstream_error` with `details.reason` `challenge`, never a refused
   session and never solved. It says nothing about the cookies, and it passes

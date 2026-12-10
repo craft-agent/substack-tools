@@ -66,8 +66,9 @@ not take can be typed again, up to three tries in all, and the start, which
 sends an email, is sent once; a pipe gets one try. Its two requests are two
 calls of the account, each counted as a write and a gap apart, with the typing
 between them. When Substack asks for no confirmation the command says so and
-reads nothing. Once it confirms, what Substack refused can be tried again;
-how long a confirmation lasts is not known.
+reads nothing. Once it confirms, what Substack refused can be tried again.
+How long a confirmation lasts is not known; one was still good nearly six
+hours later.
 
 `remove` asks you to type the label back, or takes `--yes` where there is no
 terminal, and refuses while a call for the account is running. The variable,
