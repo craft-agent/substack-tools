@@ -95,3 +95,8 @@ run, and an error from any other tool that needs it carries the same command
 in `details.recovery_command`. An error with `details.reason`
 `reauthentication` carries the `confirm` command there instead: the session is
 fine, and Substack wants the person confirmed before that one call.
+
+Any other refusal from Substack (`forbidden`, `not_found`, or a status the
+tools do not know) gives `details.substack_type` when Substack named its kind,
+a single word such as `single`. It is the first thing to look at when a call
+fails in a way none of the above explains.
