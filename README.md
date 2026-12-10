@@ -86,9 +86,9 @@ Each toolset comes with a skill that tells an agent how to use its tools.
 - **Grants** (`grants`, off by default): delegates bounded writes for jobs
   where no person can answer.
 
-All seven Substack toolsets are in place, and none is released yet. Reads and
-writes are separate toolsets, so a caller can be given exactly what it should
-reach, and `read_only` leaves no write tool and no write skill:
+All seven Substack toolsets are in place. Reads and writes are separate
+toolsets, so a caller can be given exactly what it should reach, and
+`read_only` leaves no write tool and no write skill:
 
 | Toolset       | What it does                                                         | Writes |
 | ------------- | -------------------------------------------------------------------- | ------ |
