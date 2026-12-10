@@ -219,6 +219,33 @@ describe("a release Substack refuses", () => {
     },
   )
 
+  test("a request to confirm the person after the setting was changed keeps its code and says so, with no ledger", async () => {
+    const refused = failure(
+      "unauthenticated",
+      "reauthentication",
+      "ann.substack.com/api/v1/drafts/7/scheduled_release was refused: Substack asks the person to confirm that it is them, with a code it emails or an authenticator app shows, before it does this.",
+      { status: 403 },
+    )
+    const { fixture, error } = await failed(
+      {
+        draft: () => SECRET_DRAFT,
+        schedule: () => {
+          throw refused
+        },
+      },
+      { send_email: false },
+    )
+    expect(error.code).toBe("unauthenticated")
+    expect(error.details).toMatchObject({ reason: "reauthentication", step: "schedule", email_setting_changed: true })
+    expect(error.message).toContain("The draft's email setting was changed to off before the release was refused")
+    expect(fixture.emailSettings()).toHaveLength(1)
+    expect(fixture.schedules()).toHaveLength(1)
+    expect(fixture.call.requests).toEqual(SCHEDULE_READS)
+    expect(await outboxEntries(fixture)).toEqual([])
+    expect(await readUnsettledWrites(fixture.outbox.paths, NOW)).toEqual({ writes: [], total: 0 })
+    await expectNoText(error, fixture)
+  })
+
   test("another code is kept as well, and a failure that is not uncertain gets no look", async () => {
     const { fixture, error } = await failed(
       {

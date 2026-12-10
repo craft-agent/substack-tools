@@ -71,6 +71,14 @@ Substack once who that signs in as, and stores the cookies only when Substack
 names a signed-in user. [`docs/accounts.md`](docs/accounts.md) covers several
 accounts, the variable that can supply the cookies instead, and pacing.
 
+Before it releases a post, Substack may ask the person to confirm that it is
+them, with a code it emails. A tool then fails with the command to run, which
+takes the code in the terminal, never from an agent:
+
+```sh
+substack-tools-cli confirm
+```
+
 ## Tools and skills
 
 Each toolset comes with a skill that tells an agent how to use its tools.

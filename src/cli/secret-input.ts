@@ -4,7 +4,10 @@ import type { ReadStream } from "node:tty"
 import { abortError } from "../core"
 
 /** What a terminal shows while the cookies are typed; nothing typed is echoed. */
-const PROMPT = "Cookies (substack.sid=…; substack.lli=…), input hidden: "
+export const COOKIES_PROMPT = "Cookies (substack.sid=…; substack.lli=…), input hidden: "
+
+/** What a terminal shows while a confirmation code is typed; nothing typed is echoed. */
+export const CODE_PROMPT = "Code, input hidden: "
 
 const CTRL_C = "\u0003"
 const CTRL_D = "\u0004"
@@ -16,11 +19,12 @@ type SecretInput = Readable &
     setRawMode?(mode: boolean): void
   }
 
-/** Reads a pipe to EOF, or one terminal line without echoing any input. */
+/** Reads a pipe to EOF, or one terminal line without echoing any input, after `prompt` on a terminal. */
 export function readSecretInput(
   input: SecretInput,
   stderr: (text: string) => void,
   signal?: AbortSignal,
+  prompt = COOKIES_PROMPT,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const terminal = input.isTTY === true
@@ -116,7 +120,7 @@ export function readSecretInput(
         if (!input.setRawMode) throw new Error("Secret input requires terminal raw mode.")
         rawAttempted = true
         input.setRawMode(true)
-        stderr(PROMPT)
+        stderr(prompt)
       }
       if (!finished) input.resume()
     } catch (error) {

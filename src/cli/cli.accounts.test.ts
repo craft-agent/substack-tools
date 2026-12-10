@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { labelPaths } from "../core/substack/labels"
 import { cleanUpPaced, pacedFixture } from "../core/substack/paced-call.testing"
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE } from "./command-io"
+import { CODE, confirmFixture } from "./confirm.testing"
 import { COOKIES, answerProfile } from "./login.testing"
 import { cli } from "./testing"
 
@@ -28,6 +29,22 @@ describe("the command line's account commands", () => {
     expect(remove.code).toBe(EXIT_OK)
     expect(remove.stdout).toBe('Removed account "work".\n')
     expect((await readdir(join(fixture.stateDir, "accounts"))).sort()).toEqual(["default"])
+  })
+
+  test("confirm sends the code from standard input, and is dispatched without a tool id", async () => {
+    const fixture = await confirmFixture()
+
+    const run = await cli(["confirm", "--state-dir", fixture.stateDir], `${CODE}\n`, {
+      now: fixture.clock.now,
+      ...fixture.overrides,
+      specs: [],
+    })
+
+    expect(run.code).toBe(EXIT_OK)
+    expect(run.stdout).toBe(
+      'Substack confirmed account "default". What it refused for want of this can be tried again.\n',
+    )
+    expect(fixture.server.requests.map(({ url }) => url)).toContain("/api/v1/reauthenticate/complete")
   })
 
   test("they are dispatched before the tool commands: no --cwd, no tool id, no toolsets", async () => {
@@ -57,7 +74,9 @@ describe("the command line's account commands", () => {
     const unknown = await cli(["frobnicate"])
 
     expect(unknown.code).toBe(EXIT_USAGE)
-    expect(unknown.stderr).toContain("login [--account <label>] or remove --account <label>.")
+    expect(unknown.stderr).toContain(
+      "login [--account <label>], confirm [--account <label>] or remove --account <label>.",
+    )
     expect(Array.isArray(JSON.parse((await cli(["list"])).stdout))).toBe(true)
   })
 })

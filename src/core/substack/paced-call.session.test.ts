@@ -83,6 +83,21 @@ describe("pacedCall remembers a refused session", () => {
     expect(await fixture.state()).toMatchObject({ reads: [CLOCK_START], refused: null })
   })
 
+  test("a request Substack wants the person confirmed for remembers nothing against the session", async () => {
+    const fixture = await pacedFixture()
+    fixture.respond(() => jsonReply({ type: "reauthentication_required" }, { status: 403 }))
+
+    expect(await toolError(fixture.read())).toMatchObject({
+      code: "unauthenticated",
+      details: { reason: "reauthentication" },
+    })
+    expect((await fixture.state()).refused).toBeNull()
+    expect(fixture.server.requests).toHaveLength(1)
+
+    expect((await toolError(fixture.read())).details).toMatchObject({ reason: "reauthentication" })
+    expect(fixture.server.requests).toHaveLength(2)
+  })
+
   test("a refusal found with a write is stored too", async () => {
     const fixture = await pacedFixture()
     respondWith(fixture, { status: 401 }, { status: 401 })

@@ -3,14 +3,21 @@ import { PROJECT } from "../project"
 import { PACKAGE_TOOLS } from "../entry/tools"
 import { ALL_TRANSLATIONS } from "../words"
 import { EXIT_FAILED, runCli } from "./cli"
-import { readSecretInput } from "./secret-input"
+import { CODE_PROMPT, COOKIES_PROMPT, readSecretInput } from "./secret-input"
 
 const CANCEL_SIGNALS = ["SIGTERM", "SIGINT"] as const
 
-/** `login` reads secret input; tool JSON reads a pipe only and never prompts on a terminal. */
+/** The commands that read secret input, and what a terminal asks for each. */
+const HIDDEN_PROMPTS: ReadonlyMap<string, string> = new Map([
+  ["login", COOKIES_PROMPT],
+  ["confirm", CODE_PROMPT],
+])
+
+/** `login` and `confirm` read secret input; tool JSON reads a pipe only and never prompts on a terminal. */
 async function readStdin(signal: AbortSignal): Promise<string> {
-  if (process.argv[2] === "login") {
-    return readSecretInput(process.stdin, (text) => process.stderr.write(text), signal)
+  const prompt = HIDDEN_PROMPTS.get(process.argv[2] ?? "")
+  if (prompt !== undefined) {
+    return readSecretInput(process.stdin, (text) => process.stderr.write(text), signal, prompt)
   }
   if (process.stdin.isTTY) return ""
   const chunks: Buffer[] = []
@@ -28,6 +35,7 @@ async function main(): Promise<void> {
     translations: ALL_TRANSLATIONS,
     env: process.env,
     ownDir: packageRoot(import.meta.url),
+    isTTY: process.stdin.isTTY === true,
     readStdin: () => readStdin(controller.signal),
     stdout: (text) => process.stdout.write(text),
     stderr: (text) => process.stderr.write(text),

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { PassThrough } from "node:stream"
-import { readSecretInput } from "./secret-input"
+import { CODE_PROMPT, readSecretInput } from "./secret-input"
 
 const PROMPT = "Cookies (substack.sid=…; substack.lli=…), input hidden: "
 
@@ -49,6 +49,15 @@ describe("secret stdin", () => {
     expect(await result).toBe("made-up-cookie")
     expect(t.output()).toBe(`${PROMPT}\n`)
     expect(t.modes).toEqual([true, false])
+    cleaned(t.input)
+  })
+
+  test("a terminal shows the prompt it is given instead of the cookies' own", async () => {
+    const t = terminal()
+    const result = readSecretInput(t.input, t.stderr, undefined, CODE_PROMPT)
+    t.input.write("123456\n")
+    expect(await result).toBe("123456")
+    expect(t.output()).toBe("Code, input hidden: \n")
     cleaned(t.input)
   })
 

@@ -140,6 +140,35 @@ describe("scheduling a draft through the real client", () => {
     expect((await fixture.state()).writes).toHaveLength(1)
   })
 
+  test("a release Substack wants the person confirmed for is unauthenticated, says the setting changed and asks nothing more", async () => {
+    const { fixture, ctx, call } = await substackFixture({
+      schedule: () =>
+        jsonReply({ error: "Please sign out and sign in again.", type: "reauthentication_required" }, { status: 403 }),
+    })
+    const error = await toolError(scheduleDraft(args({ send_email: false }), ctx, call))
+    expect(error.code).toBe("unauthenticated")
+    expect(error.details).toMatchObject({
+      reason: "reauthentication",
+      status: 403,
+      step: "schedule",
+      email_setting_changed: true,
+      account: "default",
+      recovery_command: expect.stringContaining(" confirm --account default --state-dir "),
+    })
+    const confirmation = error.message.indexOf("Substack asks the person to confirm that it is them")
+    const setting = error.message.indexOf("email setting was changed to off")
+    const recovery = error.message.indexOf("types there the code Substack sends them")
+    expect(confirmation).toBeGreaterThanOrEqual(0)
+    expect(setting).toBeGreaterThan(confirmation)
+    expect(recovery).toBeGreaterThan(setting)
+    expect(seen(fixture)).toEqual([
+      `GET ${PROFILE_PATH}`,
+      `GET ${DRAFT_PATH}`,
+      `PUT ${DRAFT_PATH}`,
+      `POST ${SCHEDULE_PATH}`,
+    ])
+  })
+
   test("a server error on the release is uncertain, after one look at the draft and never a second POST", async () => {
     const { fixture, ctx, call } = await substackFixture({
       schedule: () => jsonReply({ error: "boom" }, { status: 500 }),
