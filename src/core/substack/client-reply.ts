@@ -1,4 +1,5 @@
 import { ToolError, type ErrorCode, type ErrorDetails } from "../errors"
+import { isSubstackHost } from "./hosts"
 import type { TransportResponse } from "./transport"
 
 /** What a write's `uncertain` says besides what happened: the request may have done its work. */
@@ -28,6 +29,15 @@ const CLIENT_ERROR_MAX = 499
 
 /** The statuses that say the session was not accepted, or that the account may not see the thing. */
 const REFUSED_STATUSES: ReadonlySet<number> = new Set([401, 403])
+
+/** The `type` of a refusal's body that asks for the person to be confirmed. */
+const REAUTHENTICATION_TYPE = "reauthentication_required"
+
+/** The `details.reason` of a request Substack wants the person confirmed for. */
+export const REAUTHENTICATION_REASON = "reauthentication"
+
+/** The most bytes of a refusal's body that are looked at for `REAUTHENTICATION_TYPE`. */
+const REFUSAL_BODY_MAX_BYTES = 4096
 
 /** A reply of this content type may be a bot-protection page. */
 const HTML_CONTENT_TYPE = "text/html"
@@ -82,6 +92,30 @@ export function refusedSession(): ToolError {
   return failure("unauthenticated", "refused", "Substack did not accept the session cookies; sign in again.")
 }
 
+/** Substack asks the person to confirm that it is them before this request: `unauthenticated`, `details.reason` `reauthentication`. */
+export function reauthenticationRequired(at: string, status: number): ToolError {
+  const message =
+    `${at} was refused: Substack asks the person to confirm that it is them, with a code it emails or an ` +
+    "authenticator app shows, before it does this. Signing in again does not do it, and other calls still work with the session."
+  return failure("unauthenticated", REAUTHENTICATION_REASON, message, { status })
+}
+
+/** Whether a refusal's body is a JSON object of the type `REAUTHENTICATION_TYPE`; a longer body is not looked at. */
+function asksForReauthentication(body: Buffer): boolean {
+  if (body.length > REFUSAL_BODY_MAX_BYTES) return false
+  try {
+    const parsed: unknown = JSON.parse(body.toString("utf8"))
+    return (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      !Array.isArray(parsed) &&
+      (parsed as { type?: unknown }).type === REAUTHENTICATION_TYPE
+    )
+  } catch {
+    return false
+  }
+}
+
 function retryAfterSeconds(header: string | undefined): number {
   const text = header?.trim()
   if (text === undefined || !WHOLE_SECONDS.test(text)) return RATE_LIMIT_DEFAULT_SECONDS
@@ -104,8 +138,10 @@ function failed(error: ToolError, rateLimitedUntil?: number): Judgement {
 /**
  * What a reply to the request at `url` means, by the first rule that
  * matches: a rate limit (`rateLimitedUntil` counts from `now`, epoch ms), a
- * bot-protection challenge, a refusal (401 or 403, left to the caller),
- * `not_found`, any other status outside 2xx, and a body that is not JSON.
+ * bot-protection challenge, a refusal (401 or 403) from Substack whose JSON
+ * body has the type `reauthentication_required` (`unauthenticated`, no verdict
+ * on the session), any other refusal (left to the caller), `not_found`, any
+ * other status outside 2xx, and a body that is not JSON.
  * `write` is true for a request that changes something. For it, a 2xx with
  * no body at all is `null`. What leaves open whether it was carried out is
  * `uncertain` instead of `upstream_error`: a status outside 2xx that is not
@@ -126,6 +162,9 @@ export function judgeReply(response: TransportResponse, url: URL, now: number, w
     return failed(failure("upstream_error", "challenge", message))
   }
   if (REFUSED_STATUSES.has(status)) {
+    if (isSubstackHost(url.hostname) && asksForReauthentication(response.body)) {
+      return failed(reauthenticationRequired(at, status))
+    }
     const message = `${at} is not available to this account.`
     return { kind: "refused", status, forbidden: new ToolError("forbidden", message, { details: { status } }) }
   }

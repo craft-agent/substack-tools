@@ -209,7 +209,8 @@ function isProfile(value: unknown): value is Profile {
  * redirects, each hop judged afresh; nothing else is redirected, and nothing
  * is retried. Substack's answers become `ToolError`s as `judgeReply` says; a
  * 401 or 403 is checked once against the profile before it is called a
- * refused session. A request that changes something (`send`, `sendForm`) may
+ * refused session; one whose body asks for the person to be confirmed is reported as that,
+ * unchecked. A request that changes something (`send`, `sendForm`) may
  * have arrived without an answer to show for it: a redirect, a status outside
  * 2xx that Substack did not refuse, a body that is not JSON, or a failure
  * after the connection was made. That is `uncertain`, and the report's

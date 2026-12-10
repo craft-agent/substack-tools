@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { chmod, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { callSubstack, loginCommand } from "./call"
+import { callSubstack, confirmCommand, loginCommand } from "./call"
 import type { SubstackClient } from "./client"
-import { CLOCK_START, FAKE_COOKIE_TEXTS, isProfileRequest, toolError } from "./client.testing"
+import { CLOCK_START, FAKE_COOKIE_TEXTS, isProfileRequest, jsonReply, toolError } from "./client.testing"
 import { cookieVariable } from "./cookies"
 import { ensureLabelDir } from "./labels"
 import {
@@ -29,9 +29,19 @@ function sentence(command: string): string {
   return ` A person runs \`${command}\` in a terminal to store new cookies; never ask for cookies in a conversation.`
 }
 
+/** The sentence a message ends with when the person must confirm, for the command `command`. */
+function confirmationSentence(command: string): string {
+  return ` A person runs \`${command}\` in a terminal and types there the code Substack sends them; never ask for the code in a conversation.`
+}
+
 /** The command the fixture's account names. */
 function commandOf(fixture: PacedFixture): string {
   return `${CLI} login --account default --state-dir '${fixture.stateDir}'`
+}
+
+/** The command the fixture's account names to confirm the person. */
+function confirmCommandOf(fixture: PacedFixture): string {
+  return `${CLI} confirm --account default --state-dir '${fixture.stateDir}'`
 }
 
 /** Fails the test where anything of the fake cookies is in `text`. */
@@ -49,6 +59,20 @@ describe("loginCommand", () => {
   test("quotes a directory with a space and a single quote as one shell word", () => {
     expect(loginCommand("tool", "/tmp/my state/it's here", "default")).toBe(
       "tool login --account default --state-dir '/tmp/my state/it'\\''s here'",
+    )
+  })
+})
+
+describe("confirmCommand", () => {
+  test("names the command line, the label and the quoted state directory", () => {
+    expect(confirmCommand("substack-tools", "/home/me/.local/state/substack-tools", "work")).toBe(
+      "substack-tools confirm --account work --state-dir '/home/me/.local/state/substack-tools'",
+    )
+  })
+
+  test("quotes a directory with a space and a single quote as one shell word", () => {
+    expect(confirmCommand("tool", "/tmp/my state/it's here", "default")).toBe(
+      "tool confirm --account default --state-dir '/tmp/my state/it'\\''s here'",
     )
   })
 })
@@ -111,6 +135,26 @@ describe("callSubstack names the way out of an unauthenticated call", () => {
     expect(error.details).toMatchObject({ reason: "refused", account: "default", recovery_command: commandOf(fixture) })
     expect((await fixture.state()).refused).toMatchObject({ fingerprint: FINGERPRINT })
     expectNoCookie(error.message + JSON.stringify(error.details))
+  })
+
+  test("a request Substack wants the person confirmed for names the confirm command, and no refusal is remembered", async () => {
+    const fixture = await pacedFixture()
+    fixture.respond(() =>
+      jsonReply({ error: "Please sign out and sign in again.", type: "reauthentication_required" }, { status: 403 }),
+    )
+    const error = await toolError(callSubstack(contextFor(fixture), { kind: "read" }, ping, fixture.overrides))
+
+    expect(error.code).toBe("unauthenticated")
+    expect(error.message).toEndWith(confirmationSentence(confirmCommandOf(fixture)))
+    expect(error.message).not.toContain(commandOf(fixture))
+    expect(error.message).not.toContain("to store new cookies")
+    expect(error.details).toEqual({
+      reason: "reauthentication",
+      status: 403,
+      account: "default",
+      recovery_command: confirmCommandOf(fixture),
+    })
+    expect((await fixture.state()).refused).toBeNull()
   })
 
   test("a state directory with a space and a single quote is quoted in the command", async () => {
