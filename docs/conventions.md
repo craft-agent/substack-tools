@@ -664,9 +664,11 @@ and every entry point checks them the same way.
   whose outcome is unknown, and the one command to run when something is
   wrong. A read that spent a request to learn this would spend the budget it
   reports.
-- **Signing in and removing a label are commands a person runs**, never
-  tools: `login` and `remove` on the command line. An agent that could store
-  or delete a session could replace the account it acts as.
+- **Signing in, confirming and removing a label are commands a person
+  runs**, never tools: `login`, `confirm` and `remove` on the command line. An
+  agent that could store or delete a session could replace the account it acts
+  as, and one that could confirm would stand in for the person Substack asks
+  for.
 
 ## The cookies
 
@@ -731,9 +733,10 @@ and every entry point checks them the same way.
   A hung endpoint cannot hold a harness, and a request sent again is a second
   request against the caps, or a second write.
 - **Substack's answers map to the error codes.** A session it does not
-  recognise is `unauthenticated`; a rate limit is `rate_limited`, saying when
-  it ends; a post or a draft that is not there is `not_found`; one the
-  account may not see is `forbidden`; anything else is `upstream_error`.
+  recognise is `unauthenticated`, and so is a request it wants the person
+  confirmed for; a rate limit is `rate_limited`, saying when it ends; a post or a draft
+  that is not there is `not_found`; one the account may not see is
+  `forbidden`; anything else is `upstream_error`.
 - **A request that changes something and may have arrived is `uncertain`.**
   A server error, a redirect, a time-out or a break after the connection was
   made, and an answer that is not JSON all leave open whether Substack acted.
@@ -744,6 +747,25 @@ and every entry point checks them the same way.
   401 or 403 on a post can mean only that the account has no access to that
   post, so the client asks the profile endpoint: the session is refused only
   when that refuses it too.
+- **A request Substack wants the person confirmed for says so.** Substack
+  answers some requests with a 401 or 403 whose body has the type
+  `reauthentication_required` while the same session still reads and writes
+  drafts; it was seen for scheduling a release. Its own sentence says to log
+  out and in again, and what it takes is a code: signing in again was measured
+  not to clear it. That is `unauthenticated` with `details.reason`
+  `reauthentication`, and its `details.recovery_command` is the command a
+  person runs to confirm. It is no verdict on the session, so nothing is
+  remembered, the profile is not asked and other calls go on.
+- **A person confirms, never a tool.** The `confirm` command asks Substack to
+  start its confirmation on the host of the account's own publication, takes
+  the code Substack emails, or an authenticator app shows, from standard input
+  without echoing it, and sends it. The code shows that the person is there,
+  so it is never an argument, a setting or a tool's input, and no tool starts a
+  confirmation: an agent that could would turn a mailbox it can read into the
+  right to publish.
+- **A confirmation replaces no cookie.** Substack's replies set the session
+  cookie again to the value it has, so the rule that no reply's cookie is kept
+  stands. How long a confirmation lasts is not known.
 - **A bot-protection challenge is reported as what it is**:
   `upstream_error` with `details.reason` `challenge`, never a refused
   session and never solved. It says nothing about the cookies, and it passes
