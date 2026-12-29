@@ -74,8 +74,11 @@ export {
   callDescription,
   cut,
   cutDescription,
+  describedCall,
   omittedBy,
+  undescribed,
   wholeCallDescription,
+  type DescribedCall,
 } from "./describe"
 export { requireRuntime, type ToolRuntime } from "./runtime"
 export { PIN_PATTERN, pinOf } from "./pin"
