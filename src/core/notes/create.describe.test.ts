@@ -37,6 +37,11 @@ function described(args: NoteCreateInput, fixture: NoteFixture) {
   return wholeCallDescription(spec, args, fixture.ctx)
 }
 
+/** The describer's own answer to `args`, which rejects for a call it refuses. */
+async function refusalOf(args: NoteCreateInput, fixture: NoteFixture) {
+  return describeNote(await resolveNote(args, fixture.ctx, fixture.call))
+}
+
 describe("the description of a Note", () => {
   test("shows the account, that it is public at once and its length, then the Note as it will be sent, pinned to the account", async () => {
     const fixture = await noteFixture()
@@ -140,9 +145,9 @@ describe("the description of a Note", () => {
     expect(after?.pins).toEqual(before?.pins)
   })
 
-  test("a text that is refused has no description, and nothing is read for it", async () => {
+  test("a text that is refused is refused with invalid_argument, and nothing is read for it", async () => {
     const fixture = await noteFixture()
-    expect(await described(noteArgs({ text: "  " }), fixture)).toBeUndefined()
+    await expect(refusalOf(noteArgs({ text: "  " }), fixture)).rejects.toMatchObject({ code: "invalid_argument" })
     expect(fixture.call.calls).toEqual([])
   })
 })

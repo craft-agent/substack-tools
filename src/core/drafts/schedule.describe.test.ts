@@ -57,6 +57,11 @@ function described(args: DraftScheduleInput, fixture: ReleaseFixture) {
   return wholeCallDescription(spec, args, fixture.ctx)
 }
 
+/** The describer's own answer to `args`, which rejects for a call it refuses. */
+async function refusalOf(args: DraftScheduleInput, fixture: ReleaseFixture) {
+  return describeSchedule(await resolveSchedule(args, fixture.ctx, fixture.call))
+}
+
 describe("the description of a schedule", () => {
   test("shows the publication, when it is public, whom it emails, the draft, its audience and its length, with no text", async () => {
     const fixture = await releaseFixture()
@@ -121,13 +126,16 @@ describe("the description of a schedule", () => {
     })
   })
 
-  test("a summary that is refused as a session has no description: it is the call's own failure", async () => {
+  test("a summary that is refused as a session is refused with unauthenticated: it is the call's own failure", async () => {
     const fixture = await releaseFixture({
       summary: () => {
         throw failure("unauthenticated", "refused", "no")
       },
     })
-    expect(await described(scheduleArgs(), fixture)).toBeUndefined()
+    await expect(refusalOf(scheduleArgs(), fixture)).rejects.toMatchObject({
+      code: "unauthenticated",
+      details: { reason: "refused" },
+    })
   })
 
   test("a narrower audience says which one narrows the number", async () => {
@@ -227,21 +235,24 @@ describe("the reads behind a description", () => {
   })
 
   test.each([
-    ["a published draft", existingDraft({ is_published: true }), "published"],
-    ["a draft that has changed since it was read", existingDraft({ draft_title: "Edited" }), "revision"],
-    ["a draft that was scheduled since it was read", scheduledDraft(), "revision"],
-    ["a reply that is no draft", [], "unexpected_reply"],
-  ])(
-    "%s has no description, and the resolution rejects with the refusal, before the summary is read",
-    async (_name, reply, reason) => {
-      const fixture = await releaseFixture({ draft: () => reply })
-      expect(await described(scheduleArgs(), fixture)).toBeUndefined()
-      await expect(resolveSchedule(scheduleArgs(), fixture.ctx, fixture.call)).rejects.toMatchObject({
-        details: { reason },
-      })
-      expect(fixture.call.requests).not.toContain(SUMMARY_URL)
-    },
-  )
+    ["a published draft", "invalid_argument", existingDraft({ is_published: true }), "published"],
+    ["a draft that has changed since it was read", "stale", existingDraft({ draft_title: "Edited" }), "revision"],
+    ["a draft that was scheduled since it was read", "stale", scheduledDraft(), "revision"],
+  ])("%s is refused with %s, before the summary is read", async (_name, code, reply, reason) => {
+    const fixture = await releaseFixture({ draft: () => reply })
+    await expect(refusalOf(scheduleArgs(), fixture)).rejects.toMatchObject({ code, details: { reason } })
+    expect(fixture.call.requests).not.toContain(SUMMARY_URL)
+  })
+
+  test("a reply that is no draft has no description, and the summary is not read", async () => {
+    const fixture = await releaseFixture({ draft: () => [] })
+    expect(await described(scheduleArgs(), fixture)).toBeUndefined()
+    await expect(refusalOf(scheduleArgs(), fixture)).rejects.toMatchObject({
+      code: "upstream_error",
+      details: { reason: "unexpected_reply" },
+    })
+    expect(fixture.call.requests).not.toContain(SUMMARY_URL)
+  })
 
   test("a draft that is scheduled as it is read, and one with no title or text, are refused with their own reason", async () => {
     for (const [reply, reason] of [
@@ -256,15 +267,15 @@ describe("the reads behind a description", () => {
     }
   })
 
-  test("a time that is refused has no description, and nothing is read for it", async () => {
+  test("a time that is refused is refused with invalid_argument, and nothing is read for it", async () => {
     const fixture = await releaseFixture()
     for (const [at, reason] of [
       ["2026-03-05T09:30:00", "at_offset"],
       ["2026-03-01T12:01:00Z", "at_too_soon"],
       ["2027-03-02T12:00:00Z", "at_too_far"],
     ] as const) {
-      expect(await described(scheduleArgs({ at }), fixture)).toBeUndefined()
-      await expect(resolveSchedule(scheduleArgs({ at }), fixture.ctx, fixture.call)).rejects.toMatchObject({
+      await expect(refusalOf(scheduleArgs({ at }), fixture)).rejects.toMatchObject({
+        code: "invalid_argument",
         details: { reason },
       })
     }

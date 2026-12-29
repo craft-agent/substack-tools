@@ -69,6 +69,11 @@ describe("the description of a draft", () => {
     return wholeCallDescription(spec, args, fixture.ctx)
   }
 
+  /** The describer's own answer to `args`, which rejects for a call it refuses. */
+  async function refusalOf(args: ReturnType<typeof createArgs>, fixture: Awaited<ReturnType<typeof createFixture>>) {
+    return describeCreate(args, await resolveCreate(args, fixture.ctx, fixture.call))
+  }
+
   test("shows what is at stake first: the publication, the effect, the title, the subtitle, the audience, the body, what is carried whole and each image", async () => {
     const fixture = await withImages()
     const { markdown } = fixture
@@ -157,17 +162,19 @@ describe("the description of a draft", () => {
     expect({ ...after?.pins, images: "" }).toEqual({ ...before?.pins, images: "" })
   })
 
-  test("a call whose image is refused has no description", async () => {
+  test("a call whose image is refused is refused with invalid_argument", async () => {
     const fixture = await createFixture()
     const path = await fixture.tree.put(fixture.tree.outside, "a.png", pngBytes(3, 4))
-    expect(await described(createArgs({ markdown: `![a](${path})` }), fixture)).toBeUndefined()
+    await expect(refusalOf(createArgs({ markdown: `![a](${path})` }), fixture)).rejects.toMatchObject({
+      code: "invalid_argument",
+    })
   })
 
-  test("a failing resolution has no description, and the ToolError reaches the entry point as it is", async () => {
+  test("a failing resolution is refused with not_found, and the ToolError reaches the entry point as it is", async () => {
     const fixture = await createFixture({ profile: profileWith([]) })
-    const error = await resolveCreate(createArgs(), fixture.ctx, fixture.call).catch((caught: unknown) => caught)
+    const error = await refusalOf(createArgs(), fixture).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ToolError)
-    expect(await described(createArgs(), fixture)).toBeUndefined()
+    expect(error).toMatchObject({ code: "not_found" })
   })
 })
 

@@ -44,6 +44,11 @@ function described(args: DraftUpdateInput, fixture: UpdateFixture) {
   return wholeCallDescription(spec, args, fixture.ctx)
 }
 
+/** The describer's own answer to `args`, which rejects for a call it refuses. */
+async function refusalOf(args: DraftUpdateInput, fixture: UpdateFixture) {
+  return describeUpdate(await resolveUpdate(args, fixture.ctx, fixture.call))
+}
+
 describe("the description of a change to a draft", () => {
   test("a title-only change shows the publication, that the draft stays private, the draft and the title", async () => {
     const fixture = await updateFixture()
@@ -201,24 +206,30 @@ describe("the description of a change to a draft", () => {
   })
 
   test.each([
-    ["a published draft", existingDraft({ is_published: true })],
-    ["a draft that has changed since it was read", existingDraft({ draft_subtitle: "Edited" })],
+    ["a published draft", "invalid_argument", existingDraft({ is_published: true }), undefined],
+    [
+      "a draft that has changed since it was read",
+      "stale",
+      existingDraft({ draft_subtitle: "Edited" }),
+      draftRevision(existingDraft()),
+    ],
     [
       "a body that would lose a node",
+      "invalid_argument",
       existingDraft({ draft_body: JSON.stringify({ type: "doc", content: [BUTTON] }) }),
+      undefined,
     ],
-  ])("%s has no description, and the resolution rejects with the refusal", async (_name, reply) => {
+  ])("%s is refused with %s", async (_name, code, reply, revision) => {
     const fixture = await updateFixture({ draft: () => reply })
-    const args = updateArgs({ revision: draftRevision(reply), markdown: "Gone." })
-    expect(await described(args, fixture)).toBeUndefined()
-    await expect(resolveUpdate(args, fixture.ctx, fixture.call)).rejects.toMatchObject({
-      code: expect.stringMatching(/^(stale|invalid_argument)$/),
-    })
+    const args = updateArgs({ revision: revision ?? draftRevision(reply), markdown: "Gone." })
+    await expect(refusalOf(args, fixture)).rejects.toMatchObject({ code })
   })
 
-  test("a call whose image is refused has no description", async () => {
+  test("a call whose image is refused is refused with invalid_argument", async () => {
     const fixture = await updateFixture()
     const path = await fixture.tree.put(fixture.tree.outside, "a.png", pngBytes(3, 4))
-    expect(await described(updateArgs({ markdown: `![a](${path})` }), fixture)).toBeUndefined()
+    await expect(refusalOf(updateArgs({ markdown: `![a](${path})` }), fixture)).rejects.toMatchObject({
+      code: "invalid_argument",
+    })
   })
 })
