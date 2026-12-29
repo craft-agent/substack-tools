@@ -85,6 +85,14 @@ as `rate_limited`, saying when to try again, without contacting Substack. A
 session Substack refuses is remembered, and nothing reaches Substack again
 until the cookies change.
 
+In OpenCode and Hermes, what the prompt of a release shows is read in a call of
+its own, which has 10 seconds, the wait for its turn included. A publish or a
+schedule that takes longer to describe is refused, and nothing is sent: call it
+again on its own, once the gap has passed. With a `call_gap_seconds` of 10 or
+more, that happens whenever another call came just before, and also when the
+answer comes right after its prompt, since the draft is read once more before
+the release.
+
 ## When something is wrong
 
 `substack_account_read` reports each account from its local state, without a
