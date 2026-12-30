@@ -46,6 +46,11 @@ function described(args: DraftUnscheduleInput, fixture: ReleaseFixture) {
   return wholeCallDescription(spec, args, fixture.ctx)
 }
 
+/** The describer's own answer to `args`, which rejects for a call it refuses. */
+async function refusalOf(args: DraftUnscheduleInput, fixture: ReleaseFixture) {
+  return describeUnschedule(await resolveUnschedule(args, fixture.ctx, fixture.call))
+}
+
 describe("the description of a cancellation", () => {
   test("shows the publication, what the call does, when the release was to be, and the draft, with no text", async () => {
     const fixture = await scheduledFixture()
@@ -197,15 +202,20 @@ describe("the reads behind a description and its targets", () => {
   })
 
   test.each([
-    ["a published draft", existingDraft({ is_published: true }), "published"],
-    ["a draft that has changed since it was read", existingDraft({ draft_title: "Edited" }), "revision"],
-    ["a draft that is no longer scheduled", existingDraft(), "revision"],
-    ["a reply that is no draft", [], "unexpected_reply"],
-  ])("%s has no description, and the resolution rejects with the refusal", async (_name, reply, reason) => {
+    ["a published draft", "invalid_argument", existingDraft({ is_published: true }), "published"],
+    ["a draft that has changed since it was read", "stale", existingDraft({ draft_title: "Edited" }), "revision"],
+    ["a draft that is no longer scheduled", "stale", existingDraft(), "revision"],
+  ])("%s is refused with %s", async (_name, code, reply, reason) => {
     const fixture = await releaseFixture({ draft: () => reply })
+    await expect(refusalOf(unscheduleArgs(), fixture)).rejects.toMatchObject({ code, details: { reason } })
+  })
+
+  test("a reply that is no draft has no description", async () => {
+    const fixture = await releaseFixture({ draft: () => [] })
     expect(await described(unscheduleArgs(), fixture)).toBeUndefined()
-    await expect(resolveUnschedule(unscheduleArgs(), fixture.ctx, fixture.call)).rejects.toMatchObject({
-      details: { reason },
+    await expect(refusalOf(unscheduleArgs(), fixture)).rejects.toMatchObject({
+      code: "upstream_error",
+      details: { reason: "unexpected_reply" },
     })
   })
 

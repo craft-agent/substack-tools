@@ -40,6 +40,11 @@ function described(args: DraftPublishInput, fixture: ReleaseFixture) {
   return wholeCallDescription(spec, args, fixture.ctx)
 }
 
+/** The describer's own answer to `args`, which rejects for a call it refuses. */
+async function refusalOf(args: DraftPublishInput, fixture: ReleaseFixture) {
+  return describePublish(await resolvePublish(args, fixture.ctx, fixture.call))
+}
+
 describe("the description of a publication", () => {
   test("shows the publication, that it is public at once, whom it emails, the draft, its audience and its length, with no text", async () => {
     const fixture = await releaseFixture()
@@ -98,13 +103,16 @@ describe("the description of a publication", () => {
     })
   })
 
-  test("a summary that is refused as a session has no description: it is the call's own failure", async () => {
+  test("a summary that is refused as a session is refused with unauthenticated: it is the call's own failure", async () => {
     const fixture = await releaseFixture({
       summary: () => {
         throw failure("unauthenticated", "refused", "no")
       },
     })
-    expect(await described(publishArgs(), fixture)).toBeUndefined()
+    await expect(refusalOf(publishArgs(), fixture)).rejects.toMatchObject({
+      code: "unauthenticated",
+      details: { reason: "refused" },
+    })
   })
 
   test("a narrower audience says which one narrows the number", async () => {
@@ -205,21 +213,24 @@ describe("the reads behind a description", () => {
   })
 
   test.each([
-    ["a published draft", existingDraft({ is_published: true }), "published"],
-    ["a draft that has changed since it was read", existingDraft({ draft_title: "Edited" }), "revision"],
-    ["a draft that was scheduled since it was read", scheduledDraft(), "revision"],
-    ["a reply that is no draft", [], "unexpected_reply"],
-  ])(
-    "%s has no description, and the resolution rejects with the refusal, before the summary is read",
-    async (_name, reply, reason) => {
-      const fixture = await releaseFixture({ draft: () => reply })
-      expect(await described(publishArgs(), fixture)).toBeUndefined()
-      await expect(resolvePublish(publishArgs(), fixture.ctx, fixture.call)).rejects.toMatchObject({
-        details: { reason },
-      })
-      expect(fixture.call.requests).not.toContain(SUMMARY_URL)
-    },
-  )
+    ["a published draft", "invalid_argument", existingDraft({ is_published: true }), "published"],
+    ["a draft that has changed since it was read", "stale", existingDraft({ draft_title: "Edited" }), "revision"],
+    ["a draft that was scheduled since it was read", "stale", scheduledDraft(), "revision"],
+  ])("%s is refused with %s, before the summary is read", async (_name, code, reply, reason) => {
+    const fixture = await releaseFixture({ draft: () => reply })
+    await expect(refusalOf(publishArgs(), fixture)).rejects.toMatchObject({ code, details: { reason } })
+    expect(fixture.call.requests).not.toContain(SUMMARY_URL)
+  })
+
+  test("a reply that is no draft has no description, and the summary is not read", async () => {
+    const fixture = await releaseFixture({ draft: () => [] })
+    expect(await described(publishArgs(), fixture)).toBeUndefined()
+    await expect(refusalOf(publishArgs(), fixture)).rejects.toMatchObject({
+      code: "upstream_error",
+      details: { reason: "unexpected_reply" },
+    })
+    expect(fixture.call.requests).not.toContain(SUMMARY_URL)
+  })
 
   test("a scheduled draft that is read as it is, and one with no title or text, are refused with their own reason", async () => {
     const scheduled = scheduledDraft()

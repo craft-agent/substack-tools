@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { ToolError, type ErrorCode } from "../errors"
 import { fakeCall } from "../substack/call.testing"
+import { reauthenticationRequired } from "../substack/client-reply"
 import { OWN_PUBLICATION } from "../substack/own-publication.testing"
 import { emailSubscribers } from "./email-count"
 import { SUMMARY_URL } from "./release.testing"
@@ -55,6 +56,13 @@ describe("a summary that cannot be read", () => {
       expect(result.result).toBeNull()
     },
   )
+
+  test("a request to confirm the person gives null: only the summary asked for it", async () => {
+    const result = await counted(() => {
+      throw reauthenticationRequired(SUMMARY_URL, 403)
+    })
+    expect(result.result).toBeNull()
+  })
 
   test.each<ErrorCode>(["unauthenticated", "rate_limited"])(
     "a %s failure is the call's own and is kept",
