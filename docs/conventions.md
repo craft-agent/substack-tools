@@ -1041,6 +1041,12 @@ needs:
   audience; the body's length and each image. The body is the prompt's text.
   A person decides on "public at once, emailed to 4200" before they read a
   word of the post.
+- **A release needs its description** (see "Write classes"). It is given an
+  id and a revision, which do not say what becomes public or how many it is
+  emailed to, and once it is out it cannot be taken back. So
+  `substack_draft_publish` and `substack_draft_schedule` declare
+  `needsDescription`: while Substack cannot be read they are refused instead
+  of being asked about.
 - **The number of subscribers is read only when the call emails.** A call
   that emails nobody has no use for it, and one more request is one more read
   against the caps. When the number cannot be read, the prompt says every

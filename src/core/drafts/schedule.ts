@@ -40,6 +40,7 @@ export const substackDraftSchedule = defineTool({
   targets: () => [ANY_TARGET],
   gate: gateSchedule,
   describe: async (args, ctx) => describeSchedule(await resolveSchedule(args, ctx, substackCall(ctx))),
+  needsDescription: true,
   input: draftScheduleInput,
   output: draftScheduleOutput,
   bounds: { email: EMAIL_BOUND, unsettled: UNSETTLED_BOUND },

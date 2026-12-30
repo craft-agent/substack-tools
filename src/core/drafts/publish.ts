@@ -31,6 +31,7 @@ export const substackDraftPublish = defineTool({
   targets: () => [ANY_TARGET],
   gate: gatePublish,
   describe: async (args, ctx) => describePublish(await resolvePublish(args, ctx, substackCall(ctx))),
+  needsDescription: true,
   input: draftPublishInput,
   output: draftPublishOutput,
   bounds: { email: EMAIL_BOUND, unsettled: UNSETTLED_BOUND },

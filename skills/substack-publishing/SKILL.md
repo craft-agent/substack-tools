@@ -401,6 +401,10 @@ for its new `revision`.
   release was refused, and the setting was not changed back. No release was made.
   Tell the person what the setting is now and let them decide; do not change it
   back or call again on your own.
+- `upstream_error` saying that describing the call took too long: nothing was
+  sent, and the person was not asked. The calls of an account wait for each
+  other. Make no other Substack call, wait a little and make this one again on
+  its own, once.
 - `upstream_error` otherwise: Substack refused the request or answered with
   something that is not understood, or a bot-protection challenge stopped it.
   Nothing was created or changed by a refusal. Relay it and stop; do not try
